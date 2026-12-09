@@ -1,7 +1,7 @@
-/* The pill hugs its content: tone, icon, and letters morph together while width and padding follow on one spring.
-   While an action runs without a pending label, --fold (0 to 1) eases the padding down until the pill is a circle around its spinner.
-   The pill clips its own content, so letters that run ahead of the width are revealed by the growing shape rather than a hard inner edge. */
-.button { --swap-height: var(--control-height-md); --swap-pad: var(--space-5); position: relative; display: inline-flex; min-width: var(--swap-height); min-height: var(--swap-height); align-items: center; justify-content: center; padding: 0 calc(var(--swap-pad) + ((var(--swap-height) - 18px) / 2 - var(--swap-pad)) * var(--fold, 0)); border: 1px solid var(--foreground); border-radius: var(--radius-pill); background: var(--foreground); color: var(--background); font: inherit; font-size: var(--text-sm); font-weight: 500; line-height: var(--leading-body); overflow: clip; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color var(--duration-standard) var(--ease-standard), border-color var(--duration-standard) var(--ease-standard), color var(--duration-standard) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard); }
+/* Fork (MOTION.md): the pill hugs its content, which changes at once. While an action runs without a pending label, --fold
+   (0 or 1) takes the padding down so the pill is a circle around its spinner. Only colours transition; the press is a CSS scale. */
+.button { --swap-height: var(--control-height-md); --swap-pad: var(--space-5); position: relative; display: inline-flex; min-width: var(--swap-height); min-height: var(--swap-height); align-items: center; justify-content: center; padding: 0 calc(var(--swap-pad) + ((var(--swap-height) - 18px) / 2 - var(--swap-pad)) * var(--fold, 0)); border: 1px solid var(--foreground); border-radius: var(--radius-pill); background: var(--foreground); color: var(--background); font: inherit; font-size: var(--text-sm); font-weight: 500; line-height: var(--leading-body); overflow: clip; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), opacity var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out); }
+.button:active:not(:disabled, [aria-busy="true"]) { scale: .97; }
 .sm { --swap-height: var(--control-height-sm); --swap-pad: var(--space-4); }
 .md { --swap-height: var(--control-height-md); --swap-pad: var(--space-5); }
 .lg { --swap-height: var(--control-height-lg); --swap-pad: var(--space-6); }
@@ -22,7 +22,7 @@
   .warning:hover:not(:disabled) { border-color: color-mix(in oklab, var(--warning) 48%, var(--border)); }
   .danger:hover:not(:disabled) { border-color: color-mix(in oklab, var(--danger) 42%, var(--border)); }
 }
-.icon { position: relative; display: grid; height: 16px; flex: none; place-items: center; }
+.icon { position: relative; display: grid; width: 16px; height: 16px; flex: none; place-items: center; }
 .iconPhase { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; }
 .iconPhase svg { flex: none; }
 .iconPhase[data-tone="success"] { color: var(--success); }
@@ -31,9 +31,7 @@
 /* A quiet ring: a faint full track with one bright arc turning around it. */
 .spinner { display: block; width: 14px; height: 14px; border: 1.5px solid color-mix(in oklab, currentColor 24%, transparent); border-top-color: currentColor; border-radius: 50%; animation: swap-spin .75s linear infinite; }
 @keyframes swap-spin { to { transform: rotate(360deg); } }
-.morph { display: inline-flex; min-width: 0; }
 .glyphs { position: relative; display: inline-flex; flex: none; white-space: pre; }
 .glyphs[data-gap] { padding-left: var(--space-2); }
-.glyph { display: inline-block; }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
-@media (prefers-reduced-motion: reduce) { .button { transition: none; } .spinner { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .button { transition: none; } .button:active:not(:disabled, [aria-busy="true"]) { scale: none; } .spinner { animation: none; } }

@@ -38,12 +38,10 @@
 .icon svg { width: 20px; height: 20px; }
 .label { font-size: var(--text-xs); font-weight: 500; letter-spacing: var(--tracking-body); line-height: var(--leading-body); white-space: nowrap; }
 
-/* The menu grows from its trigger, matching the library dropdown. */
-.menu { --menu-x: 0px; --menu-y: -5px; position: relative; z-index: 60; min-width: 11rem; padding: 5px; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--shadow-floating); transform-origin: var(--radix-dropdown-menu-content-transform-origin); }
-.menu[data-side="top"] { --menu-y: 5px; }
-.menu[data-state="open"] { animation: menu-fade-in var(--duration-fast) var(--ease-enter) both, menu-rise-in var(--duration-spring) var(--ease-spring) both; }
-.menu[data-state="closed"] { animation: menu-out var(--duration-instant) var(--ease-standard) both; }
-.menu[data-state="open"] .item { animation: menu-item-in var(--duration-standard) var(--ease-enter) both; animation-delay: calc(min(var(--i, 0), 4) * 35ms); }
+/* Fork (MOTION.md): the menu opens like dropdown-menu, a 120ms fade and .98 scale from the Radix origin, and closes at once.
+   Items no longer stagger in. */
+.menu { position: relative; z-index: 60; min-width: 11rem; padding: 5px; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--shadow-floating); transform-origin: var(--radix-dropdown-menu-content-transform-origin); }
+.menu[data-state="open"] { animation: menu-in var(--duration-fast) var(--ease-out); }
 .item { position: relative; display: flex; min-height: 36px; align-items: center; gap: 10px; padding: 0 11px; border-radius: calc(var(--radius-panel) - 6px); color: var(--foreground); font-size: var(--text-sm); cursor: pointer; outline: none; transition: background-color var(--duration-instant) var(--ease-standard); }
 .item[data-highlighted] { background: var(--surface-muted); }
 .item[data-tone="danger"] { color: var(--danger); }
@@ -51,14 +49,9 @@
 .itemIcon { display: inline-flex; width: 17px; color: var(--text-secondary); }
 .itemIcon svg { width: 16px; height: 16px; }
 .item[data-tone="danger"] .itemIcon { color: var(--danger); }
+@keyframes menu-in { from { opacity: 0; transform: scale(.98); } }
 @keyframes menu-fade-in { from { opacity: 0; } }
-@keyframes menu-rise-in { from { transform: translate(var(--menu-x), var(--menu-y)) scale(.97); } }
-@keyframes menu-out { to { opacity: 0; transform: translate(calc(var(--menu-x) * .5), calc(var(--menu-y) * .5)) scale(.985); } }
-@keyframes menu-item-in { from { opacity: 0; transform: translate(calc(var(--menu-x) * .4), calc(var(--menu-y) * .4)); } }
-@keyframes menu-fade-out { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .surface, .more, .item { transition: none; }
-  .menu[data-state="open"] { animation: menu-fade-in var(--duration-instant) linear both; }
-  .menu[data-state="closed"] { animation: menu-fade-out var(--duration-instant) linear both; }
-  .menu[data-state="open"] .item { animation: none; }
+  .menu[data-state="open"] { animation-name: menu-fade-in; }
 }

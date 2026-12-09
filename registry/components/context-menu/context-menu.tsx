@@ -2,10 +2,8 @@
 
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { CSSProperties, FocusEvent, KeyboardEvent, ReactNode } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import type { FocusEvent, KeyboardEvent, ReactNode } from "react";
 import { Check, Copy, MoreHorizontal, Trash2 } from "lucide-react";
-import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./context-menu.module.css";
 
 export interface ContextMenuItem {
@@ -24,7 +22,6 @@ export interface ContextMenuProps {
   label?: string;
 }
 
-type Highlight = { index: number; top: number; height: number; danger: boolean; glide: boolean };
 
 const MENU_WIDTH = 208;
 
@@ -36,22 +33,24 @@ function clampTo(x: number, y: number, width: number, height: number) {
   return { x: left, y: top, originX: Math.max(0, Math.min(width, x - left)), originY: Math.max(0, Math.min(height, y - top)) };
 }
 
+/**
+ * Fork (MOTION.md): follows dropdown-menu. The menu opens with a 120ms fade and .98 scale from the pointer and closes at once;
+ * the highlight is a CSS background on the highlighted row (no gliding highlight, no item stagger, no motion code).
+ */
 export function ContextMenu({ children, items, label = "Context menu" }: ContextMenuProps) {
-  const reduced = useReducedMotion();
   const [open, setOpen] = useState(false);
-  // The portal mounts on first open (client only) and stays so the menu can animate out.
+  // The portal mounts on first open (client only), so the server never touches document.
   const [portal, setPortal] = useState(false);
-  // Each open gets its own key, so reopening at a new point fades the old menu out in place
-  // and grows a fresh one from the pointer instead of teleporting the visible menu.
+  // Each open gets its own key, so reopening at a new point grows a fresh menu from the pointer.
   const [point, setPoint] = useState({ x: 0, y: 0, originX: 0, originY: 0, key: 0 });
-  const [highlight, setHighlight] = useState<Highlight | null>(null);
+  const [highlight, setHighlight] = useState<number | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const targetRef = useRef<HTMLDivElement>(null);
   const pointer = useRef(false);
   const clearTimer = useRef(0);
   // A primary press on the target while the menu is open closes it; the click that follows must not reopen it.
   const pressedWhileOpen = useRef(false);
-  // An exiting menu keeps its last props, so its handlers check this before moving focus or selecting.
+  // Handlers check this before moving focus or selecting, so a click that closes the menu never runs twice.
   const live = useRef(false);
 
   const anchor = useRef({ x: 0, y: 0 });
@@ -126,21 +125,20 @@ export function ContextMenu({ children, items, label = "Context menu" }: Context
     if (event.key === "Escape") { event.preventDefault(); setOpen(false); targetRef.current?.focus(); }
   }
 
-  function place(item: HTMLElement, glide: boolean) {
+  function place(item: HTMLElement) {
     window.clearTimeout(clearTimer.current);
-    const next = { index: Number(item.dataset.index), top: item.offsetTop, height: item.offsetHeight, danger: item.dataset.tone === "danger" };
-    setHighlight(current => ({ ...next, glide: glide && current !== null }));
+    setHighlight(Number(item.dataset.index));
   }
 
-  // Keyboard focus places the highlight instantly; the pointer makes it glide between rows.
+  // Keyboard focus and the pointer both highlight the row at once.
   function onMenuFocus(event: FocusEvent<HTMLDivElement>) {
     const item = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('[role="menuitem"]') : null;
     if (item) {
       // A pointer-opened menu focuses its first row without showing a highlight, like a native menu.
-      if (!pointer.current && item.matches(":focus-visible")) place(item, false);
+      if (!pointer.current && item.matches(":focus-visible")) place(item);
       return;
     }
-    // A short grace period keeps the highlight gliding across the gap between rows.
+    // A short grace period keeps the highlight from flickering off between rows.
     window.clearTimeout(clearTimer.current);
     clearTimer.current = window.setTimeout(() => setHighlight(null), pointer.current ? 70 : 0);
   }
@@ -149,15 +147,11 @@ export function ContextMenu({ children, items, label = "Context menu" }: Context
     <div ref={targetRef} className={styles.target} tabIndex={0} onPointerDown={event => { pressedWhileOpen.current = open && event.button === 0; }} onClick={onTargetClick} onContextMenu={event => { event.preventDefault(); showMenu(event.clientX, event.clientY); }} onKeyDown={onTargetKeyDown} aria-label={label} aria-haspopup="menu" aria-expanded={open}>
       {children}
     </div>
-    {portal ? createPortal(<AnimatePresence>
-      {open && <motion.div key={point.key} ref={node => { if (node) menuRef.current = node; }} className={styles.menu} role="menu" aria-label={label} tabIndex={-1} style={{ left: point.x, top: point.y, transformOrigin: `${point.originX}px ${point.originY}px` }} onKeyDown={onMenuKeyDown} onFocus={onMenuFocus} onPointerMoveCapture={() => { pointer.current = true; }} onKeyDownCapture={() => { pointer.current = false; }} onPointerLeave={event => { if (live.current) event.currentTarget.focus({ preventScroll: true }); }}
-        initial={reduced ? { opacity: 0 } : { opacity: 0, scale: .96 }} animate={{ opacity: 1, scale: 1 }} exit={reduced ? { opacity: 0, transition: { duration: motionTokens.duration.instant } } : { opacity: 0, scale: .98, transition: { duration: motionTokens.duration.instant, ease: [...motionTokens.ease.standard] } }} transition={reduced ? { duration: motionTokens.duration.instant } : { default: motionTokens.spring.snappy, opacity: { duration: motionTokens.duration.fast, ease: [...motionTokens.ease.enter] } }}>
-        <motion.span className={styles.highlight} data-tone={highlight?.danger ? "danger" : undefined} aria-hidden="true" initial={false} animate={highlight ? { y: highlight.top, height: highlight.height, opacity: 1 } : { opacity: 0 }} transition={{ default: highlight?.glide && !reduced ? motionTokens.spring.snappy : { duration: 0 }, opacity: { duration: reduced ? 0 : motionTokens.duration.instant } }}/>
-        {items.map((item, index) => <button key={item.id} type="button" role="menuitem" tabIndex={-1} data-index={index} data-tone={item.destructive ? "danger" : undefined} style={{ "--i": index } as CSSProperties} disabled={item.disabled} className={[styles.item, item.destructive ? styles.destructive : ""].filter(Boolean).join(" ")} onPointerMove={event => { if (!live.current) return; window.clearTimeout(clearTimer.current); if (document.activeElement !== event.currentTarget) event.currentTarget.focus({ preventScroll: true }); if (highlight?.index !== index) place(event.currentTarget, true); }} onPointerLeave={() => { if (live.current) menuRef.current?.focus({ preventScroll: true }); }} onClick={() => { if (!live.current) return; live.current = false; item.onSelect?.(); setOpen(false); targetRef.current?.focus(); }}>
-          <span className={styles.icon} aria-hidden="true">{item.icon ?? (item.checked ? <Check size={15} /> : <MoreHorizontal size={15} />)}</span><span>{item.label}</span>
-        </button>)}
-      </motion.div>}
-    </AnimatePresence>, document.body) : null}
+    {portal && open ? createPortal(<div key={point.key} ref={node => { if (node) menuRef.current = node; }} className={styles.menu} role="menu" aria-label={label} tabIndex={-1} style={{ left: point.x, top: point.y, transformOrigin: `${point.originX}px ${point.originY}px` }} onKeyDown={onMenuKeyDown} onFocus={onMenuFocus} onPointerMoveCapture={() => { pointer.current = true; }} onKeyDownCapture={() => { pointer.current = false; }} onPointerLeave={event => { if (live.current) event.currentTarget.focus({ preventScroll: true }); }}>
+      {items.map((item, index) => <button key={item.id} type="button" role="menuitem" tabIndex={-1} data-index={index} data-tone={item.destructive ? "danger" : undefined} data-highlighted={highlight === index || undefined} disabled={item.disabled} className={[styles.item, item.destructive ? styles.destructive : ""].filter(Boolean).join(" ")} onPointerMove={event => { if (!live.current) return; window.clearTimeout(clearTimer.current); if (document.activeElement !== event.currentTarget) event.currentTarget.focus({ preventScroll: true }); if (highlight !== index) place(event.currentTarget); }} onPointerLeave={() => { if (live.current) menuRef.current?.focus({ preventScroll: true }); }} onClick={() => { if (!live.current) return; live.current = false; item.onSelect?.(); setOpen(false); targetRef.current?.focus(); }}>
+        <span className={styles.icon} aria-hidden="true">{item.icon ?? (item.checked ? <Check size={15} /> : <MoreHorizontal size={15} />)}</span><span>{item.label}</span>
+      </button>)}
+    </div>, document.body) : null}
   </>;
 }
 

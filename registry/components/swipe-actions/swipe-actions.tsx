@@ -113,10 +113,11 @@ export function SwipeActionsRow({ label, leading = [], trailing = [], fullSwipe 
   const canCommit = (side: Side) => fullSwipe && actionsOf(side).length > 0;
   const threshold = (side: Side) => Math.max(openWidth(side) + 48, width.current * .56);
 
+  // Fork (MOTION.md): the covering action stretches on a 160ms tween; only the row's own travel springs, with the release velocity.
   function stretchTo(value: number) {
     stretch.current?.stop();
     if (reduced) { cover.jump(value); return; }
-    stretch.current = animate(cover, value, motionTokens.spring.morph);
+    stretch.current = animate(cover, value, { duration: motionTokens.duration.standard, ease: [...motionTokens.ease.out] });
   }
 
   /** Springs the row to a stop, carrying the release velocity. Travel snaps instantly with reduced motion. */
@@ -136,7 +137,7 @@ export function SwipeActionsRow({ label, leading = [], trailing = [], fullSwipe 
     else setOpenId(id);
   }
 
-  /** The chosen action stretches over the whole row while the row leaves in its direction; the list then closes the gap. */
+  /** The chosen action stretches over the whole row while the row leaves in its direction; the list then closes the gap at once. */
   function commit(side: Side, index: number, velocity = 0) {
     const action = actionsOf(side)[index];
     if (!action || leaving.current) return;
@@ -281,13 +282,13 @@ export function SwipeActionsRow({ label, leading = [], trailing = [], fullSwipe 
   useEffect(() => { if (present) returnHome(); }, [present]);
 
   const menuItems = [...leading.map((action, index) => ({ action, side: "leading" as const, index })), ...trailing.map((action, index) => ({ action, side: "trailing" as const, index }))];
-  const collapse = reduced
-    ? { opacity: 0, transition: { duration: .15 } }
-    : { height: 0, opacity: 0, transition: { height: { ...motionTokens.spring.smooth, delay: .12 }, opacity: { duration: motionTokens.duration.instant, delay: .34 } } };
+  // Fork (MOTION.md): no height presence. A leaving row stays in place while it slides out, then goes and the gap closes at once;
+  // a new row fades in.
+  const collapse = { opacity: 0, transition: { duration: motionTokens.duration.exit, delay: reduced ? 0 : .2 } };
 
   return <motion.li ref={rowRef} className={[styles.row, className].filter(Boolean).join(" ")} style={{ "--swipe-action-width": `${ACTION}px` } as CSSProperties}
-    initial={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={collapse}
-    transition={reduced ? { duration: .15 } : { height: motionTokens.spring.smooth, opacity: { duration: motionTokens.duration.standard, ease: [...motionTokens.ease.enter] } }}>
+    initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={collapse}
+    transition={{ duration: motionTokens.duration.standard, ease: [...motionTokens.ease.out] }}>
     {(["leading", "trailing"] as const).map(side => actionsOf(side).map((action, index) => {
       const count = actionsOf(side).length;
       const rank = side === "leading" ? count - 1 - index : index;
@@ -303,7 +304,7 @@ export function SwipeActionsRow({ label, leading = [], trailing = [], fullSwipe 
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Content className={styles.menu} align="end" sideOffset={6} collisionPadding={12} loop onCloseAutoFocus={event => { if (!focusNeighbour.current) return; focusNeighbour.current = false; event.preventDefault(); moveFocusToNeighbour(); }}>
-            {menuItems.map(({ action, side, index }, order) => <Menu.Item key={`${side}-${index}`} className={styles.item} data-tone={action.tone} style={{ "--i": order } as CSSProperties} onSelect={() => { focusNeighbour.current = !action.keepRow; commit(side, index); }}>
+            {menuItems.map(({ action, side, index }) => <Menu.Item key={`${side}-${index}`} className={styles.item} data-tone={action.tone} onSelect={() => { focusNeighbour.current = !action.keepRow; commit(side, index); }}>
               <span className={styles.itemIcon} aria-hidden="true">{action.icon}</span>{action.label}
             </Menu.Item>)}
           </Menu.Content>

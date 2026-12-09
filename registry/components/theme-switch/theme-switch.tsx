@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Moon, Sun } from "lucide-react";
-import { motionTokens } from "@/lib/motion-tokens";
 import { Button } from "@/registry/components/button/button";
 import styles from "./theme-switch.module.css";
 
@@ -18,11 +16,6 @@ export interface ThemeSwitchProps {
   iconOnly?: boolean;
 }
 
-/** Rotation and scale ride the spring; opacity and blur tween so the blur never overshoots below zero. */
-const iconSpring = { ...motionTokens.spring.snappy, opacity: { duration: motionTokens.duration.fast, ease: [...motionTokens.ease.enter] }, filter: { duration: motionTokens.duration.fast, ease: [...motionTokens.ease.enter] } } as const;
-const iconExit = { duration: motionTokens.duration.fast, ease: [...motionTokens.ease.standard] } as const;
-const blur = `blur(${motionTokens.blur.subtle}px)`;
-
 /** A stored preference usually reaches the theme prop just after hydration. That correction swaps the icon in place;
  *  only changes after the first painted frames animate, so a page that loads in dark mode never spins its switches. */
 function useSettled() {
@@ -35,29 +28,18 @@ function useSettled() {
   return settled;
 }
 
-/** Both icons turn the same way (clockwise into dark, back out of it), so the swap reads as one rotation rather than two fades. */
-function ThemeIcon({ theme, reduced, settled }: { theme: Theme; reduced: boolean; settled: boolean }) {
-  const Icon = theme === "light" ? Sun : Moon;
-  const angle = theme === "light" ? 30 : -30;
+/** Fork (MOTION.md): both icons stay mounted and CSS turns one in and the other out (opacity, scale, rotate; no blur, no
+ *  motion code). Both turn the same way, clockwise into dark and back out of it, so the swap reads as one rotation. */
+function ThemeIcon({ theme }: { theme: Theme }) {
   return (
-    <AnimatePresence initial={false} mode="popLayout">
-      <motion.span
-        key={theme}
-        className={styles.icon}
-        initial={!settled ? false : reduced ? { opacity: 0 } : { opacity: 0, scale: .7, rotate: angle, filter: blur }}
-        animate={{ opacity: 1, scale: 1, rotate: 0, filter: "blur(0px)" }}
-        exit={!settled ? { opacity: 0, transition: { duration: 0 } } : reduced ? { opacity: 0, transition: { duration: motionTokens.duration.instant } } : { opacity: 0, scale: .7, rotate: angle, filter: blur, transition: iconExit }}
-        transition={reduced ? { duration: motionTokens.duration.instant } : iconSpring}
-        aria-hidden="true"
-      >
-        <Icon size={16} strokeWidth={1.75} />
-      </motion.span>
-    </AnimatePresence>
+    <>
+      <span className={`${styles.icon} ${styles.sun}`} data-visible={theme === "light" || undefined} aria-hidden="true"><Sun size={16} strokeWidth={1.75} /></span>
+      <span className={`${styles.icon} ${styles.moon}`} data-visible={theme === "dark" || undefined} aria-hidden="true"><Moon size={16} strokeWidth={1.75} /></span>
+    </>
   );
 }
 
 export function ThemeSwitch({ theme, variant = "reveal", onThemeChange, label, iconOnly = false }: ThemeSwitchProps) {
-  const reduced = useReducedMotion() ?? false;
   const settled = useSettled();
   const next = theme === "light" ? "dark" : "light";
   const classes = [styles.themeSwitch, styles[variant], iconOnly ? styles.iconOnly : "", settled ? styles.settled : ""].join(" ");
@@ -73,7 +55,7 @@ export function ThemeSwitch({ theme, variant = "reveal", onThemeChange, label, i
       aria-pressed={theme === "dark"}
       onClick={event => onThemeChange(next, variant, event.currentTarget)}
     >
-      <span className={styles.iconWrap}><ThemeIcon theme={theme} reduced={reduced} settled={settled} /></span>
+      <span className={styles.iconWrap}><ThemeIcon theme={theme} /></span>
       {!iconOnly && <span className={styles.label}>Switch theme</span>}
     </Button>
   );

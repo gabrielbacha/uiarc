@@ -7,7 +7,7 @@
 .trigger[data-state="open"] { --presence-surface: var(--surface-muted); background: var(--surface-muted); }
 .trigger:active { --presence-surface: color-mix(in oklab, var(--surface-muted), var(--foreground) 8%); background: color-mix(in oklab, var(--surface-muted), var(--foreground) 8%); }
 .triggerName { max-width: 11rem; overflow: hidden; font-weight: 500; line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
-.chevron { flex: none; margin-left: -2px; color: var(--text-muted); transition: transform var(--duration-spring) var(--ease-spring), color var(--duration-fast) var(--ease-standard); }
+.chevron { flex: none; margin-left: -2px; color: var(--text-muted); transition: transform var(--duration-standard) var(--ease-out), color var(--duration-fast) var(--ease-standard); }
 .trigger:hover .chevron, .trigger[data-state="open"] .chevron { color: var(--foreground); }
 .trigger[data-state="open"] .chevron { transform: rotate(180deg); }
 @media (max-width: 639px) {
@@ -33,8 +33,12 @@
 .dot[data-status="away"]::before, .dot[data-status="offline"]::before { transform: scale(1); }
 .dot[data-status="offline"] { --dot-color: var(--text-muted); }
 
-/* The panel scales out of the avatar it belongs to; the component sets the origin once it is placed. */
+/* Fork (MOTION.md): as dropdown-menu, the panel opens with a 120ms fade and .98 scale out of the avatar it belongs to (the
+   component sets the origin once it is placed) and closes at once. The sheet below is moved by motion instead. */
 .panel { --presence-surface: var(--surface-raised); --row: 32px; --inset: 4px; --menu-radius: 10px; --menu-line: color-mix(in oklab, var(--foreground) 9%, transparent); position: fixed; top: 0; left: 0; z-index: 60; box-sizing: border-box; width: 15.5rem; max-width: calc(100vw - 24px); padding: var(--inset); border: .5px solid var(--border); border-radius: var(--menu-radius); background: var(--surface-raised); box-shadow: var(--shadow-floating); color: var(--foreground); font-family: var(--font-body); letter-spacing: -.01em; line-height: 1.3; text-align: left; outline: none; transform-origin: var(--origin-x, 100%) var(--origin-y, 0px); }
+.panel:not(.sheet) { animation: menu-in var(--duration-fast) var(--ease-out); }
+@keyframes menu-in { from { opacity: 0; transform: scale(.98); } }
+@keyframes menu-fade-in { from { opacity: 0; } }
 .panel[data-inline] { position: absolute; top: calc(100% + 8px); left: auto; }
 .panel[data-inline][data-align="end"] { right: 0; }
 .panel[data-inline][data-align="start"] { left: 0; }
@@ -52,26 +56,25 @@
 .separator { height: .5px; margin: var(--inset) calc(var(--inset) * -1); background: var(--menu-line); }
 @media (max-resolution: 1dppx) { .separator { height: 1px; background: color-mix(in oklab, var(--foreground) 6%, transparent); } }
 
-/* One highlight follows the pointer and the keyboard. It is the only hover treatment in the menu. */
-.highlight { position: absolute; top: 0; right: 0; left: 0; border-radius: 6px; background: color-mix(in oklab, var(--foreground) 6%, transparent); opacity: 0; pointer-events: none; }
+/* The highlight is a background on the focused row (the pointer moves focus too). It is the only hover treatment in the menu. */
+.list [data-stop]:focus-within { background: color-mix(in oklab, var(--foreground) 6%, transparent); }
 
 .item { position: relative; display: flex; width: 100%; height: var(--row); box-sizing: border-box; align-items: center; gap: 10px; margin: 0; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); font: inherit; font-size: 13px; text-align: left; cursor: pointer; outline: none; user-select: none; -webkit-tap-highlight-color: transparent; transition: color var(--duration-fast) var(--ease-standard); }
 .icon { display: inline-grid; width: 16px; flex: none; place-items: center; color: var(--text-secondary); transition: color var(--duration-fast) var(--ease-standard); }
 .item:focus .icon { color: var(--foreground); }
 .itemLabel { position: relative; display: inline-flex; min-width: 0; flex: 1; }
-.rise { display: inline-block; white-space: nowrap; }
 /* Sign out is not destructive, so it stays neutral like every other row. */
 @media (hover: none) { .item:active { background: var(--surface-muted); } }
 
 .keys { display: inline-flex; flex: none; align-items: center; gap: 1px; margin-left: auto; color: var(--text-muted); font-family: var(--font-body); font-size: var(--text-xs); letter-spacing: 0; opacity: .8; font-variant-numeric: tabular-nums; }
 .key { display: inline-block; min-width: 1.05em; font: inherit; text-align: center; }
 
-.row { position: relative; display: flex; height: 36px; align-items: center; gap: 10px; padding: 0 4px 0 8px; }
+.row { position: relative; display: flex; height: 36px; align-items: center; gap: 10px; padding: 0 4px 0 8px; border-radius: 6px; }
 .rowLabel { flex: 1; color: var(--foreground); font-size: 13px; }
 .row .icon .dot { --dot-size: 10px; }
 /* The thumb slides under the icons; the group owns the stacking context. */
 .segments { --segment: 28px; position: relative; isolation: isolate; display: inline-grid; height: 26px; flex: none; grid-auto-columns: var(--segment); grid-auto-flow: column; padding: 2px; border-radius: 7px; background: color-mix(in oklab, var(--foreground) 5%, transparent); }
-.thumb { position: absolute; z-index: -1; top: 2px; bottom: 2px; left: 2px; width: var(--segment); border-radius: 5px; background: var(--surface-raised); box-shadow: 0 1px 1.5px oklch(0% 0 0 / .08), 0 0 0 .5px var(--menu-line); transform: translateX(calc(var(--index) * 100%)); transition: transform var(--duration-spring) var(--ease-spring); }
+.thumb { position: absolute; z-index: -1; top: 2px; bottom: 2px; left: 2px; width: var(--segment); border-radius: 5px; background: var(--surface-raised); box-shadow: 0 1px 1.5px oklch(0% 0 0 / .08), 0 0 0 .5px var(--menu-line); transform: translateX(calc(var(--index) * 100%)); transition: transform var(--duration-standard) var(--ease-out); }
 :global([data-theme="dark"]) .thumb { background: color-mix(in oklab, var(--foreground) 20%, var(--surface-raised)); box-shadow: none; }
 .segment { display: grid; place-items: center; margin: 0; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--text-muted); cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; transition: color var(--duration-fast) var(--ease-standard); }
 .segment .dot { --dot-size: 9px; --presence-surface: var(--surface-raised); }
@@ -94,4 +97,5 @@
 @media (prefers-reduced-motion: reduce) {
   .trigger, .chevron, .dot, .dot::before, .dot::after, .segment, .thumb, .item, .icon { transition: none; }
   .spinner { animation-duration: 2.4s; }
+  .panel:not(.sheet) { animation-name: menu-fade-in; }
 }

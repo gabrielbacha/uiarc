@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, Ref } from "react";
-import { AnimatePresence, animate, motion, useIsPresent, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from "motion/react";
-import type { AnimationPlaybackControls, MotionValue, Transition, Variants } from "motion/react";
+import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
+import type { AnimationPlaybackControls } from "motion/react";
 import { CircleAlert, LoaderCircle } from "lucide-react";
 import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./confirm-morph.module.css";
@@ -15,10 +15,11 @@ export type ConfirmMorphState = "idle" | "confirming" | "pending" | "done" | "er
 export type ConfirmMorphMode = "press" | "hold" | "countdown";
 
 /**
- * A button for destructive or important actions that asks in place. Pressing it morphs the same pill into an inline question
- * with Cancel and Confirm, then into a spinner, then into a result with Undo. The width springs to each face while the faces
- * crossfade at their natural width, so text never squashes and nothing around the control jumps. Escape, an outside press,
- * or the timeout all return it to rest.
+ * A button for destructive or important actions that asks in place. Pressing it turns the same pill into an inline question
+ * with Cancel and Confirm, then into a spinner, then into a result with Undo. Escape, an outside press, or the timeout all
+ * return it to rest.
+ * Fork (MOTION.md): each face shows at once with a 120ms opacity fade-in and the pill sizes itself: no width spring, blur,
+ * staggered parts, rolling seconds or drawn tick. Only feedback moves: the hold fill (transform), the countdown ring and the spinner.
  * Use it where a modal dialog would be heavy: deleting a project, revoking access, discarding a draft.
  */
 export interface ConfirmMorphProps {
@@ -75,17 +76,8 @@ export interface ConfirmMorphProps {
 
 /** A press this soon after the question appears is the tail of the press that opened it, not an answer. */
 const ARM_MS = 280;
-const { blur } = motionTokens;
-type Bezier = [number, number, number, number];
-const enter = [...motionTokens.ease.enter] as Bezier;
-const standard = [...motionTokens.ease.standard] as Bezier;
-/** Duration springs restated as stiffness and damping, so a retarget mid-flight keeps the velocity it already has. */
-const physical = ({ visualDuration, bounce }: { visualDuration: number; bounce: number }): Transition => {
-  const root = 2 * Math.PI / (visualDuration * 1.2);
-  return { type: "spring", stiffness: root * root, damping: 2 * (1 - bounce) * root, mass: 1 };
-};
-/** Growing follows new content with a little life; shrinking settles without overshoot. */
-const GROW = physical(motionTokens.spring.morph), SHRINK = physical(motionTokens.spring.smooth);
+/** The hold fill drains back over 220ms when let go early. */
+const rewind = { duration: motionTokens.duration.considered, ease: [...motionTokens.ease.out] as [number, number, number, number] };
 
 const subscribe = () => () => {};
 function useReducedFlag() {
@@ -93,76 +85,31 @@ function useReducedFlag() {
   return !!useReducedMotion() && hydrated;
 }
 
-/*
- * Faces never move and never scale: each one sits at its natural width, centred in the pill, so the baseline stays put and
- * the pill's clip reveals it as the width springs. The old face fades out quickly; the new one's parts arrive in reading
- * order, each clearing a small blur.
- */
-const faceVariants: Variants = {
-  hidden: { opacity: 1 },
-  shown: { opacity: 1, transition: { staggerChildren: motionTokens.stagger.item, delayChildren: .05 } },
-  gone: { opacity: 0, filter: `blur(${blur.subtle}px)`, transition: { duration: motionTokens.duration.instant, ease: standard } },
-};
-const partVariants: Variants = {
-  hidden: { opacity: 0, filter: `blur(${blur.soft}px)` },
-  shown: { opacity: 1, filter: "blur(0px)", transition: { duration: .26, ease: enter } },
-};
-const reducedFace: Variants = { hidden: { opacity: 0 }, shown: { opacity: 1, transition: { duration: .14 } }, gone: { opacity: 0, transition: { duration: .1 } } };
-const reducedPart: Variants = { hidden: { opacity: 1 }, shown: { opacity: 1 } };
-
 type FaceKey = ConfirmMorphState | "counting";
 
-function Face({ id, reduced, onSize, children, labelledBy }: { id: FaceKey; reduced: boolean; onSize: (id: FaceKey, width: number) => void; children: ReactNode; labelledBy?: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const present = useIsPresent();
-  useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node || !present) return;
-    // Fractional widths, so the spring lands exactly where the pill's natural width is and the hand back to auto is seamless.
-    const report = () => onSize(id, node.getBoundingClientRect().width);
-    report();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(report);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [id, onSize, present]);
-  return <motion.div ref={ref} className={styles.face} data-face={id} role={labelledBy ? "group" : undefined} aria-labelledby={labelledBy}
-    variants={reduced ? reducedFace : faceVariants} initial="hidden" animate="shown" exit="gone" inert={!present || undefined}>{children}</motion.div>;
+/** One face of the pill. A face that replaces another fades in (CSS, opacity only); the first one renders as is. */
+function Face({ id, enter, children, labelledBy }: { id: FaceKey; enter: boolean; children: ReactNode; labelledBy?: string }) {
+  return <div className={styles.face} data-face={id} data-enter={enter || undefined} role={labelledBy ? "group" : undefined} aria-labelledby={labelledBy}>{children}</div>;
 }
 
-function Part({ reduced, className, children }: { reduced: boolean; className?: string; children: ReactNode }) {
-  return <motion.span className={[styles.part, className].filter(Boolean).join(" ")} variants={reduced ? reducedPart : partVariants}>{children}</motion.span>;
+function Part({ className, children }: { className?: string; children: ReactNode }) {
+  return <span className={[styles.part, className].filter(Boolean).join(" ")}>{children}</span>;
 }
 
-/** A success disc that pops in with a tick drawing across it, the moment the action lands. */
-function Check({ reduced }: { reduced: boolean }) {
+/** A success disc with a tick, shown when the action lands. */
+function Check() {
   return <svg className={styles.check} viewBox="0 0 18 18" fill="none" aria-hidden="true">
-    <motion.circle className={styles.checkDisc} cx="9" cy="9" r="8" style={{ transformOrigin: "9px 9px" }}
-      initial={reduced ? false : { scale: .5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ scale: physical(motionTokens.spring.snappy), opacity: { duration: .12 } }} />
-    <motion.path className={styles.checkTick} d="M5.6 9.3 7.8 11.4 12.4 6.7" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"
-      initial={reduced ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: .3, ease: enter, delay: .14 }} />
+    <circle className={styles.checkDisc} cx="9" cy="9" r="8" />
+    <path className={styles.checkTick} d="M5.6 9.3 7.8 11.4 12.4 6.7" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
   </svg>;
 }
 
-/** A ring that drains with the countdown. */
-function Ring({ progress }: { progress: MotionValue<number> }) {
+/** A ring that drains with the countdown, in CSS over the countdown's length. */
+function Ring({ seconds }: { seconds: number }) {
   return <svg className={styles.ring} viewBox="0 0 16 16" fill="none" aria-hidden="true">
     <circle className={styles.ringTrack} cx="8" cy="8" r="6.25" strokeWidth="1.75" />
-    <motion.circle className={styles.ringFill} cx="8" cy="8" r="6.25" strokeWidth="1.75" strokeLinecap="round" style={{ pathLength: progress, rotate: -90, transformOrigin: "8px 8px" }} />
+    <circle className={styles.ringFill} cx="8" cy="8" r="6.25" strokeWidth="1.75" strokeLinecap="round" pathLength={1} style={{ animationDuration: `${seconds}s` }} />
   </svg>;
-}
-
-/** Seconds that swap in place: the old digit fades up and out, the new one rises in, on tabular figures so the width holds. */
-function Seconds({ value, reduced }: { value: number; reduced: boolean }) {
-  return <span className={styles.seconds}>
-    <AnimatePresence initial={false} mode="popLayout">
-      <motion.span key={value} className={styles.digit}
-        initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6, filter: `blur(${blur.subtle}px)` }}
-        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-        exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6, filter: `blur(${blur.subtle}px)` }}
-        transition={{ duration: .22, ease: enter }}>{value}</motion.span>
-    </AnimatePresence>
-  </span>;
 }
 
 export function ConfirmMorph({
@@ -184,6 +131,13 @@ export function ConfirmMorph({
   const [counting, setCounting] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const faceKey: FaceKey = state === "confirming" && counting ? "counting" : state;
+  // Only a face that replaces another fades in, so the control renders still on first paint.
+  const [seenFace, setSeenFace] = useState(faceKey);
+  const [faceChanged, setFaceChanged] = useState(false);
+  if (seenFace !== faceKey) {
+    setSeenFace(faceKey);
+    setFaceChanged(true);
+  }
 
   const live = useRef({ state, onStateChange, controlled: stateProp !== undefined });
   useLayoutEffect(() => { live.current = { state, onStateChange, controlled: stateProp !== undefined }; });
@@ -245,66 +199,55 @@ export function ConfirmMorph({
   const expire = useRef(() => {});
   useLayoutEffect(() => { expire.current = () => { if (live.current.state === "confirming") cancel(); else toIdle(); }; });
 
-  /* The shape: one pill whose width springs to whichever face is current. At rest it is auto, so it renders right before hydration. */
-  const width = useMotionValue<number | "auto">("auto");
-  const target = useRef(0);
-  const flight = useRef(0);
-  // Only the present face reports (a leaving face stops observing), so every report is the current face's width.
-  const onFaceSize = useCallback((_id: FaceKey, w: number) => {
-    if (Math.abs(w - target.current) < .25) return;
-    const from = target.current;
-    target.current = w;
-    if (!from || reduced) { flight.current++; width.jump("auto"); return; }
-    const now = width.get();
-    if (now === "auto") width.jump(from);
-    const token = ++flight.current;
-    animate(width, w, w > (typeof now === "number" ? now : from) ? GROW : SHRINK).then(() => { if (token === flight.current) width.jump("auto"); });
-  }, [reduced, width]);
-
-  /* The timeout runs as an invisible clock. A pointer resting on the control holds it, and so does a hidden tab. */
-  const drain = useMotionValue(1);
-  const clock = useRef<AnimationPlaybackControls | null>(null);
+  /* The timeout is a pausable timer. A pointer resting on the control holds it, and so does a hidden tab. */
+  type Clock = { timer: number; left: number; since: number; fire: () => void };
+  const clock = useRef<Clock | null>(null);
   const holds = useRef({ hover: false, hidden: false });
   const timeout = state === "confirming" && !counting ? confirmTimeout : state === "done" || state === "error" ? resultTimeout : 0;
   const sync = useCallback(() => {
     const control = clock.current;
     if (!control) return;
     const held = holds.current.hover || holds.current.hidden;
-    if (held) control.pause(); else control.play();
+    if (held && control.timer) {
+      window.clearTimeout(control.timer);
+      control.timer = 0;
+      control.left -= performance.now() - control.since;
+    } else if (!held && !control.timer) {
+      control.since = performance.now();
+      control.timer = window.setTimeout(control.fire, Math.max(0, control.left));
+    }
   }, []);
   useEffect(() => {
     if (!timeout) return;
-    drain.jump(1);
-    const control = animate(drain, 0, { duration: timeout / 1000, ease: "linear" });
+    const control: Clock = { timer: 0, left: timeout, since: 0, fire: () => { if (clock.current === control) { clock.current = null; expire.current(); } } };
     clock.current = control;
-    control.then(() => { if (clock.current === control) { clock.current = null; expire.current(); } });
     sync();
-    return () => { if (clock.current === control) clock.current = null; control.stop(); };
-  }, [drain, state, sync, timeout]);
+    return () => { window.clearTimeout(control.timer); if (clock.current === control) clock.current = null; };
+  }, [state, sync, timeout]);
   useEffect(() => {
     const onVisibility = () => { holds.current.hidden = document.hidden; sync(); };
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [sync]);
 
-  /* Countdown: a short grace period after the answer, drawn as a draining ring and ticking seconds. */
-  const remaining = useMotionValue(1);
+  /* Countdown: a short grace period after the answer, drawn as a draining ring (CSS) and seconds that tick down on timers. */
   const [seconds, setSeconds] = useState(countdown);
   const performRef = useRef(perform);
   useLayoutEffect(() => { performRef.current = perform; });
-  useMotionValueEvent(remaining, "change", value => setSeconds(Math.max(1, Math.ceil(value * countdown))));
   useEffect(() => {
     if (!counting) return;
-    remaining.jump(1);
-    const control = animate(remaining, 0, { duration: countdown, ease: "linear" });
-    control.then(() => { void performRef.current("confirm"); });
-    return () => control.stop();
-  }, [counting, countdown, remaining]);
+    const timers: number[] = [];
+    for (let left = Math.ceil(countdown) - 1; left >= 1; left--) timers.push(window.setTimeout(() => setSeconds(left), (countdown - left) * 1000));
+    timers.push(window.setTimeout(() => { void performRef.current("confirm"); }, countdown * 1000));
+    return () => timers.forEach(timer => window.clearTimeout(timer));
+  }, [counting, countdown]);
 
   /* Hold: the confirm button fills with the danger colour from the left while pressed, and drains back if let go early. */
   const hold = useMotionValue(0);
   const holding = useRef<AnimationPlaybackControls | null>(null);
-  const fillClip = useTransform(hold, value => `inset(0 ${(1 - value) * 100}% 0 0 round 999px)`);
+  // Fork (MOTION.md): the fill slides in by transform while its label slides the other way and stays put.
+  const fillX = useTransform(hold, value => `${(value - 1) * 100}%`);
+  const fillLabelX = useTransform(hold, value => `${(1 - value) * 100}%`);
   const startHold = () => {
     if (holding.current) return;
     const control = animate(hold, 1, { duration: holdDuration / 1000 * (1 - hold.get()), ease: "linear" });
@@ -321,7 +264,7 @@ export function ConfirmMorph({
     holding.current = null;
     control.stop();
     if (hold.get() < 1) {
-      animate(hold, 0, reduced ? { duration: 0 } : { type: "spring", visualDuration: .3, bounce: 0 });
+      if (reduced) hold.jump(0); else animate(hold, 0, rewind);
       setAnnouncement(`Keep holding to ${confirmLabel.toLowerCase()}`);
     }
   };
@@ -331,6 +274,7 @@ export function ConfirmMorph({
     if (performance.now() - askedAt.current < ARM_MS) return;
     if (confirmMode === "countdown") {
       keepFocus();
+      setSeconds(Math.max(1, Math.ceil(countdown)));
       setCounting(true);
       setAnnouncement(`${countdownLabel ?? `${pendingLabel} in`} ${countdown} seconds`);
       return;
@@ -346,7 +290,7 @@ export function ConfirmMorph({
     return () => document.removeEventListener("pointerdown", down);
   }, [cancel, cancelOnOutsidePress, state]);
 
-  // Focus moves with the morph: Confirm while asking, the root while counting or working, Undo or Retry on a result, the trigger at rest.
+  // Focus moves with the face: Confirm while asking, the root while counting or working, Undo or Retry on a result, the trigger at rest.
   useLayoutEffect(() => {
     if (!pendingFocus.current) return;
     pendingFocus.current = false;
@@ -390,38 +334,38 @@ export function ConfirmMorph({
       onPointerDown={holdPointer} onPointerUp={releaseHold} onPointerCancel={releaseHold} onLostPointerCapture={releaseHold}
       onKeyDown={event => holdKeys(event, true)} onKeyUp={event => holdKeys(event, false)} onBlur={releaseHold} onContextMenu={event => event.preventDefault()}>
       <span>{confirmLabel}</span>
-      <motion.span className={styles.fill} style={{ clipPath: fillClip }} aria-hidden="true"><span>{confirmLabel}</span></motion.span>
+      <motion.span className={styles.fill} style={{ x: fillX }} aria-hidden="true"><motion.span className={styles.fillLabel} style={{ x: fillLabelX }}>{confirmLabel}</motion.span></motion.span>
     </button>
     : <button type="button" className={styles.confirm} data-autofocus onClick={answer} onKeyDown={event => { if (event.repeat) event.preventDefault(); }}>{confirmLabel}</button>;
 
   const face = (() => {
     switch (faceKey) {
       case "confirming": return <>
-        <Part reduced={reduced} className={styles.prompt}><span id={promptId}>{shownPrompt}</span></Part>
-        <Part reduced={reduced}><button type="button" className={styles.secondary} onClick={cancel}>{cancelLabel}</button></Part>
-        <Part reduced={reduced}>{confirmButton}</Part>
+        <Part className={styles.prompt}><span id={promptId}>{shownPrompt}</span></Part>
+        <Part><button type="button" className={styles.secondary} onClick={cancel}>{cancelLabel}</button></Part>
+        <Part>{confirmButton}</Part>
         {confirmMode === "hold" && <span id={holdHintId} className={styles.srOnly}>Press and hold</span>}
       </>;
       case "counting": return <>
-        <Part reduced={reduced} className={styles.status}>
-          <Ring progress={remaining} />
-          <span className={styles.statusText}>{shownCountdown} <Seconds value={seconds} reduced={reduced} /></span>
+        <Part className={styles.status}>
+          <Ring seconds={countdown} />
+          <span className={styles.statusText}>{shownCountdown} <span className={styles.seconds}>{seconds}</span></span>
         </Part>
-        <Part reduced={reduced}><button type="button" className={styles.secondary} onClick={cancel}>{cancelLabel}</button></Part>
+        <Part><button type="button" className={styles.secondary} onClick={cancel}>{cancelLabel}</button></Part>
       </>;
-      case "pending": return <Part reduced={reduced} className={styles.status}>
+      case "pending": return <Part className={styles.status}>
         <LoaderCircle className={styles.spinner} size={16} strokeWidth={1.75} aria-hidden="true" />
         <span className={styles.statusText}>{working === "undo" ? undoingLabel : pendingLabel}</span>
       </Part>;
       case "done": return <>
-        <Part reduced={reduced} className={styles.status}><Check reduced={reduced} /><span className={styles.statusText}>{doneLabel}</span></Part>
-        {onUndo && <Part reduced={reduced}><button type="button" className={styles.secondary} data-autofocus onClick={() => void perform("undo")}>{undoLabel}</button></Part>}
+        <Part className={styles.status}><Check /><span className={styles.statusText}>{doneLabel}</span></Part>
+        {onUndo && <Part><button type="button" className={styles.secondary} data-autofocus onClick={() => void perform("undo")}>{undoLabel}</button></Part>}
       </>;
       case "error": return <>
-        <Part reduced={reduced} className={styles.status}><CircleAlert className={styles.alert} size={16} strokeWidth={1.75} aria-hidden="true" /><span className={styles.statusText}>{errorLabel}</span></Part>
-        <Part reduced={reduced}><button type="button" className={styles.secondary} data-autofocus onClick={() => void perform(working)}>{retryLabel}</button></Part>
+        <Part className={styles.status}><CircleAlert className={styles.alert} size={16} strokeWidth={1.75} aria-hidden="true" /><span className={styles.statusText}>{errorLabel}</span></Part>
+        <Part><button type="button" className={styles.secondary} data-autofocus onClick={() => void perform(working)}>{retryLabel}</button></Part>
       </>;
-      default: return <Part reduced={reduced}><button type="button" className={styles.trigger} data-autofocus disabled={disabled}
+      default: return <Part><button type="button" className={styles.trigger} data-autofocus disabled={disabled}
         onClick={() => { setAnnouncement(typeof shownPrompt === "string" ? shownPrompt : ""); go("confirming"); }}>
         {icon && <span className={styles.icon} aria-hidden="true">{icon}</span>}
         <span>{label}</span>
@@ -433,11 +377,9 @@ export function ConfirmMorph({
     data-disabled={disabled || undefined} tabIndex={-1} onKeyDown={onKeyDown} aria-busy={state === "pending" || undefined}
     onPointerEnter={() => { holds.current.hover = true; sync(); }} onPointerLeave={() => { holds.current.hover = false; sync(); }}
     onPointerCancel={() => { holds.current.hover = false; sync(); }}>
-    <motion.div className={styles.surface} style={{ width }}>
-      <AnimatePresence initial={false}>
-        <Face key={faceKey} id={faceKey} reduced={reduced} onSize={onFaceSize} labelledBy={faceKey === "confirming" ? promptId : undefined}>{face}</Face>
-      </AnimatePresence>
-    </motion.div>
+    <div className={styles.surface}>
+      <Face key={faceKey} id={faceKey} enter={faceChanged} labelledBy={faceKey === "confirming" ? promptId : undefined}>{face}</Face>
+    </div>
     <span className={styles.srOnly} role="status" aria-live="polite">{announcement}</span>
   </div>;
 }

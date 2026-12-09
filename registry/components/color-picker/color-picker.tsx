@@ -1,22 +1,23 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
-import { AnimatePresence, Reorder, animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
-import type { Transition } from "motion/react";
-import { Check, Pipette, Plus } from "lucide-react";
-import { TextMorph } from "@/registry/components/text-morph/text-morph";
+import { Reorder } from "motion/react";
 import { motionTokens } from "@/lib/motion-tokens";
+import { Check, Pipette, Plus } from "lucide-react";
 import styles from "./color-picker.module.css";
 
 export type ColorFormat = "hex" | "rgb" | "hsl" | "oklch";
 export interface ColorSwatch { id: string; color: string }
 
 /**
- * A color field whose swatch grows into a full picker. Pick saturation and brightness on the area, hue and opacity on the sliders, or type a value
- * in hex, RGB, HSL, or OKLCH; the format button morphs the text between them. The eyedropper appears where the browser supports it, saved
+ * A color field whose swatch opens a full picker over itself. Pick saturation and brightness on the area, hue and opacity on the sliders, or type a value
+ * in hex, RGB, HSL, or OKLCH; the format button switches between them. The eyedropper appears where the browser supports it, saved
  * swatches can be added, applied, dragged or moved with Alt and the arrow keys, and removed with Delete. A contrast readout compares the color with
  * the background it will sit on. Arrow keys move every thumb, Shift takes bigger steps, and Escape closes the panel.
+ * Fork (MOTION.md): the panel fades and scales in from .98 in CSS (160ms) and fades out (100ms) instead of growing out of the
+ * swatch; thumbs sit on the value with no follow spring; the format text, contrast ratio and grade change at once; no shake
+ * on an invalid value. `motion` stays only for dragging saved swatches into a new order.
  */
 export interface ColorPickerProps {
   /** Any color the picker can read: hex, rgb(), hsl(), or oklch(). */
@@ -40,19 +41,9 @@ export interface ColorPickerProps {
 export type Hsva = { h: number; s: number; v: number; a: number };
 type Rgba = { r: number; g: number; b: number; a: number };
 
-const { spring, duration, ease, blur } = motionTokens;
+const { spring } = motionTokens;
 const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 const round = (value: number, digits = 0) => { const f = 10 ** digits; return Math.round(value * f) / f; };
-const physical = (visualDuration: number, bounce: number): Transition => {
-  const root = 2 * Math.PI / (visualDuration * 1.2);
-  return { type: "spring", stiffness: root * root, damping: 2 * (1 - bounce) * root, mass: 1, restDelta: .0005, restSpeed: .005 };
-};
-/** Thumbs chase the pointer on a quick spring with a little life, so a click lands with a soft settle and a drag trails by a hair. */
-const thumbSpring = physical(.26, 0);
-/** Under a finger or mouse drag the thumb stays glued to the pointer: a stiff spring with no bounce, so it never trails or wobbles. */
-const dragSpring = physical(.1, 0);
-const openSpring = physical(spring.morph.visualDuration, .1), closeSpring = physical(.3, 0);
-const instant: Transition = { duration: 0 };
 
 /* Color math. sRGB channels are 0 to 1. */
 function hsvToRgb({ h, s, v, a }: Hsva): Rgba {
@@ -165,20 +156,8 @@ const formats: ColorFormat[] = ["hex", "rgb", "hsl", "oklch"];
 const formatNames: Record<ColorFormat, string> = { hex: "Hex", rgb: "RGB", hsl: "HSL", oklch: "OKLCH" };
 
 const subscribe = () => () => {};
-function useHydrated() { return useSyncExternalStore(subscribe, () => true, () => false); }
 function useEyeDropper() { return useSyncExternalStore(subscribe, () => "EyeDropper" in window, () => false); }
 type EyeDropperCtor = new () => { open: () => Promise<{ sRGBHex: string }> };
-
-/** Springs a motion value to a new target, or jumps under reduced motion. Retargeting keeps the current velocity. */
-function useFollow(target: number, reduced: boolean, dragging = false) {
-  const value = useMotionValue(target);
-  useEffect(() => {
-    if (reduced) { value.jump(target); return; }
-    const controls = animate(value, target, dragging ? dragSpring : thumbSpring);
-    return () => controls.stop();
-  }, [dragging, reduced, target, value]);
-  return value;
-}
 
 /** Tracks a pointer drag over an element and reports its position as fractions of the element's box. */
 function usePad(onMove: (x: number, y: number) => void, onActive: (active: boolean) => void) {
@@ -212,14 +191,12 @@ function stepFor(event: ReactKeyboardEvent, axis: "x" | "y" | "both") {
   return map[event.key] ?? null;
 }
 
-interface SliderProps { label: string; value: number; valueText: string; max: number; unit: number; onChange: (value: number) => void; className?: string; style?: CSSProperties; reduced: boolean; fill: string; onActive: (active: boolean) => void; active: boolean }
-function Slider({ label, value, valueText, max, unit, onChange, className, style, reduced, fill, onActive, active }: SliderProps) {
-  const x = useFollow(value / max, reduced, active);
-  const left = useTransform(x, v => `${v * 100}%`);
+interface SliderProps { label: string; value: number; valueText: string; max: number; unit: number; onChange: (value: number) => void; className?: string; style?: CSSProperties; fill: string; onActive: (active: boolean) => void; active: boolean }
+function Slider({ label, value, valueText, max, unit, onChange, className, style, fill, onActive, active }: SliderProps) {
   const pad = usePad(fx => onChange(fx * max), onActive);
   return <div className={`${styles.slider} ${className}`} style={style} {...pad}>
-    <motion.div className={styles.sliderThumb} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.round(value)} aria-valuetext={valueText}
-      style={{ left, "--thumb-fill": fill } as unknown as CSSProperties} data-active={active || undefined}
+    <div className={styles.sliderThumb} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.round(value)} aria-valuetext={valueText}
+      style={{ left: `${value / max * 100}%`, "--thumb-fill": fill } as CSSProperties} data-active={active || undefined}
       onKeyDown={event => {
         if (event.key === "Home" || event.key === "End") { event.preventDefault(); onChange(event.key === "Home" ? 0 : max); return; }
         const step = stepFor(event, "x");
@@ -242,8 +219,6 @@ export function ColorPicker({
   maxSwatches = 7, defaultFormat = "hex", className,
 }: ColorPickerProps) {
   const uid = useId().replace(/[^a-zA-Z0-9-]/g, "");
-  const hydrated = useHydrated();
-  const reduced = !!useReducedMotion() && hydrated;
   const canPick = useEyeDropper();
 
   const [hsva, setHsva] = useState<Hsva>(() => parseColor(value ?? defaultValue) ?? { h: 220, s: .8, v: 1, a: 1 });
@@ -259,7 +234,6 @@ export function ColorPicker({
   const [kind, setKind] = useState<ColorFormat>(defaultFormat);
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
-  const [morph, setMorph] = useState<{ id: number; from: string; to: string; phase: 0 | 1 } | null>(null);
   const [active, setActive] = useState<"area" | "hue" | "alpha" | null>(null);
   const [focusSwatch, setFocusSwatch] = useState<string | null>(null);
 
@@ -270,9 +244,6 @@ export function ColorPicker({
   const inputRef = useRef<HTMLInputElement>(null);
   const swatchRefs = useRef(new Map<string, HTMLButtonElement>());
   const dragged = useRef(false);
-  const fieldX = useMotionValue(0);
-  /** Whether the panel is meant to be open right now, read when a closing animation finishes. */
-  const openNow = useRef(false);
 
   const hex = toHex(hsva);
   const rgb = hsvToRgb(hsva);
@@ -290,48 +261,12 @@ export function ColorPicker({
   }
   function setSwatches(next: ColorSwatch[]) { if (!swatchesProp) setOwnSwatches(next); onSwatchesChange?.(next); }
 
-  // The surface: one progress value grows the swatch's box into the panel's box; the content fades in behind the leading edge.
-  const progress = useMotionValue(0), fade = useMotionValue(0);
-  const size = { W: useMotionValue(300), H: useMotionValue(420), w: useMotionValue(160), h: useMotionValue(44) };
-  const clipPath = useTransform(() => {
-    const q = clamp(progress.get());
-    return `inset(0px ${round((size.W.get() - size.w.get()) * (1 - q), 2)}px ${round((size.H.get() - size.h.get()) * (1 - q), 2)}px 0px round ${round(22 + 4 * q, 2)}px)`;
-  });
-  const contentOpacity = useTransform(progress, [.35, .9], [0, 1]);
-  const contentY = useTransform(progress, [0, 1], [-10, 0]);
-
-  useLayoutEffect(() => {
-    if (!shown) return;
-    const panel = panelRef.current, trigger = triggerRef.current;
-    if (!panel || !trigger) return;
-    const measure = () => { size.W.set(panel.offsetWidth); size.H.set(panel.offsetHeight); size.w.set(trigger.offsetWidth); size.h.set(trigger.offsetHeight); };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(panel);
-    return () => observer.disconnect();
-  }, [shown, size.W, size.H, size.w, size.h]);
-
-  useEffect(() => {
-    if (!shown) return;
-    if (reduced) {
-      progress.jump(open ? 1 : progress.get());
-      const controls = animate(fade, open ? 1 : 0, { duration: duration.fast, ease: [...ease.standard] });
-      controls.then(() => { if (!openNow.current) { progress.jump(0); setShown(false); } });
-      return () => controls.stop();
-    }
-    fade.jump(1);
-    const controls = animate(progress, open ? 1 : 0, open ? openSpring : closeSpring);
-    if (!open) controls.then(() => { if (!openNow.current) setShown(false); });
-    return () => controls.stop();
-  }, [fade, open, progress, reduced, shown]);
-
   useEffect(() => {
     if (open) requestAnimationFrame(() => areaThumb.current?.focus({ preventScroll: true }));
   }, [open]);
 
-  function show() { openNow.current = true; setShown(true); setOpen(true); }
+  function show() { setShown(true); setOpen(true); }
   function hide(returnFocus = true) {
-    openNow.current = false;
     setOpen(false); setDraft(null); setInvalid(false);
     if (returnFocus) triggerRef.current?.focus({ preventScroll: true });
   }
@@ -353,26 +288,11 @@ export function ColorPicker({
   }, [open]);
 
   // The saturation and brightness area.
-  const areaX = useFollow(hsva.s, reduced, active === "area"), areaY = useFollow(1 - hsva.v, reduced, active === "area");
-  const areaLeft = useTransform(areaX, v => `${v * 100}%`), areaTop = useTransform(areaY, v => `${v * 100}%`);
   const areaPad = usePad((x, y) => commit({ ...hsva, s: x, v: 1 - y }), on => setActive(on ? "area" : null));
-
-  // Format morph: the new text mounts showing the old string, then morphs to the new one, and the live field returns once it settles.
-  useEffect(() => {
-    if (!morph || morph.phase === 1) return;
-    const frame = requestAnimationFrame(() => setMorph(current => current && current.id === morph.id ? { ...current, phase: 1 } : current));
-    return () => cancelAnimationFrame(frame);
-  }, [morph]);
-  useEffect(() => {
-    if (!morph || morph.phase === 0) return;
-    const timer = window.setTimeout(() => setMorph(current => current?.id === morph.id ? null : current), 620);
-    return () => window.clearTimeout(timer);
-  }, [morph]);
 
   function cycleFormat() {
     const next = formats[(formats.indexOf(kind) + 1) % formats.length]!;
     setKind(next); setDraft(null); setInvalid(false);
-    if (!reduced) setMorph({ id: Date.now(), from: text, to: format(hsva, next), phase: 0 });
   }
 
   function submitDraft() {
@@ -380,7 +300,6 @@ export function ColorPicker({
     const next = parseColor(draft, hsva.h);
     if (!next) {
       setInvalid(true);
-      if (!reduced) animate(fieldX, [0, -5, 4, -2, 0], { duration: .32, ease: [...ease.standard] });
       return false;
     }
     commit(next); setDraft(null); setInvalid(false);
@@ -426,10 +345,7 @@ export function ColorPicker({
     swatchRefs.current.get(swatches[target]!.id)?.focus({ preventScroll: true });
   }
 
-  const ratioValue = useFollow(ratio, reduced);
-  const ratioText = useTransform(ratioValue, v => v.toFixed(2));
   const grade = level(ratio);
-  const hidden = reduced ? { opacity: 0 } : { opacity: 0, y: "0.3em", filter: `blur(${blur.subtle}px)` };
   const swatchTab = swatches.some(entry => entry.id === focusSwatch) ? focusSwatch : swatches[0]?.id;
   const style = { "--picker-color": css, "--picker-opaque": opaque, "--picker-hue": pure, "--picker-bg": background } as CSSProperties;
 
@@ -441,22 +357,23 @@ export function ColorPicker({
     </button>
 
     {shown && <div className={styles.float} data-open={open || undefined}>
-      <motion.div ref={panelRef} id={`${uid}-panel`} role="dialog" aria-label={`${label} color`} className={styles.panel} inert={!open} style={{ clipPath, opacity: fade }}>
+      <div ref={panelRef} id={`${uid}-panel`} role="dialog" aria-label={`${label} color`} className={styles.panel} inert={!open} data-state={open ? "open" : "closed"}
+        onAnimationEnd={event => { if (event.target === event.currentTarget && !open) setShown(false); }}>
         <div className={styles.head}>
           <Chip color={css} />
           <span className={styles.triggerText}><span className={styles.name}>{label}</span><span className={styles.hex}>{hex}</span></span>
-          <motion.span className={styles.headActions} style={{ opacity: contentOpacity }}>
+          <span className={styles.headActions}>
             {canPick && <button type="button" className={styles.iconButton} aria-label="Pick a color from the screen" onClick={pickFromScreen}><Pipette size={18} strokeWidth={1.75} aria-hidden="true" /></button>}
             <button type="button" className={styles.iconButton} aria-label="Done" onClick={() => hide()}><Check size={18} strokeWidth={1.75} aria-hidden="true" /></button>
-          </motion.span>
+          </span>
         </div>
 
-        <motion.div className={styles.body} style={{ opacity: contentOpacity, y: contentY }}>
+        <div className={styles.body}>
           <div className={styles.area} data-active={active === "area" || undefined} {...areaPad}>
-            <motion.div ref={areaThumb} className={styles.areaThumb} role="slider" tabIndex={0} aria-roledescription="2D slider"
+            <div ref={areaThumb} className={styles.areaThumb} role="slider" tabIndex={0} aria-roledescription="2D slider"
               aria-label="Saturation and brightness" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(hsva.s * 100)}
               aria-valuetext={`Saturation ${Math.round(hsva.s * 100)}%, brightness ${Math.round(hsva.v * 100)}%`}
-              style={{ left: areaLeft, top: areaTop }}
+              style={{ left: `${hsva.s * 100}%`, top: `${(1 - hsva.v) * 100}%` }}
               onKeyDown={event => {
                 const step = stepFor(event, "both");
                 if (!step) return;
@@ -465,38 +382,34 @@ export function ColorPicker({
               }} />
           </div>
 
-          <Slider label="Hue" value={hsva.h} valueText={`${Math.round(hsva.h)} degrees`} max={360} unit={1} className={styles.hue} reduced={reduced} fill={pure}
+          <Slider label="Hue" value={hsva.h} valueText={`${Math.round(hsva.h)} degrees`} max={360} unit={1} className={styles.hue} fill={pure}
             onChange={h => commit({ ...hsva, h: clamp(h, 0, 359.9) })} active={active === "hue"} onActive={on => setActive(on ? "hue" : null)} />
-          <Slider label="Opacity" value={hsva.a * 100} valueText={`${Math.round(hsva.a * 100)}%`} max={100} unit={1} className={styles.alpha} reduced={reduced} fill={css}
+          <Slider label="Opacity" value={hsva.a * 100} valueText={`${Math.round(hsva.a * 100)}%`} max={100} unit={1} className={styles.alpha} fill={css}
             onChange={a => commit({ ...hsva, a: clamp(a / 100) })} active={active === "alpha"} onActive={on => setActive(on ? "alpha" : null)} />
 
-          <motion.div className={styles.field} data-invalid={invalid || undefined} style={{ x: fieldX }}>
+          <div className={styles.field} data-invalid={invalid || undefined}>
             <button type="button" className={styles.format} onClick={cycleFormat} aria-label={`Format: ${formatNames[kind]}. Switch format`}>
-              <TextMorph>{formatNames[kind]}</TextMorph>
+              {formatNames[kind]}
             </button>
             <span className={styles.inputWrap}>
               <input ref={inputRef} className={styles.input} value={draft ?? text} spellCheck={false} autoComplete="off" aria-label={`${label} in ${formatNames[kind]}`}
-                aria-invalid={invalid || undefined} aria-describedby={invalid ? `${uid}-error` : undefined} data-morphing={morph ? "" : undefined}
+                aria-invalid={invalid || undefined} aria-describedby={invalid ? `${uid}-error` : undefined}
                 onChange={event => { setDraft(event.target.value); setInvalid(false); }}
                 onKeyDown={event => {
                   if (event.key === "Enter") { event.preventDefault(); if (submitDraft()) event.currentTarget.select(); }
                   if (event.key === "Escape" && draft !== null) { event.stopPropagation(); event.nativeEvent.stopImmediatePropagation(); setDraft(null); setInvalid(false); }
                 }}
                 onBlur={() => { if (!submitDraft()) { setDraft(null); setInvalid(false); } }} />
-              {morph && <span className={styles.morph} aria-hidden="true"><TextMorph>{morph.phase === 0 ? morph.from : morph.to}</TextMorph></span>}
             </span>
-          </motion.div>
+          </div>
           <p id={`${uid}-error`} className={styles.error} aria-live="polite">{invalid ? "Enter a hex, RGB, HSL, or OKLCH color" : ""}</p>
 
           <div className={styles.contrast}>
             <span className={styles.sample} aria-hidden="true">Aa</span>
-            <span className={styles.ratio}><motion.span>{ratioText}</motion.span>:1</span>
+            <span className={styles.ratio}>{ratio.toFixed(2)}:1</span>
             <span className={styles.against}>against background</span>
             <span className={styles.grade} data-grade={grade === "Fails" ? "fail" : grade === "AA large" ? "large" : "pass"}>
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.span key={grade} initial={hidden} animate={{ opacity: 1, y: "0em", filter: "blur(0px)" }}
-                  exit={{ ...hidden, transition: { duration: duration.instant } }} transition={reduced ? { duration: duration.instant } : { duration: duration.standard, ease: [...ease.enter] }}>{grade}</motion.span>
-              </AnimatePresence>
+              {grade}
             </span>
             <span className={styles.srOnly}>{`Contrast ${ratio.toFixed(2)} to 1, ${grade === "Fails" ? "fails" : `passes ${grade}`}`}</span>
           </div>
@@ -504,11 +417,9 @@ export function ColorPicker({
           <div className={styles.swatches}>
             <button type="button" className={styles.add} onClick={saveSwatch} aria-label={`Save ${hex}`}><Plus size={16} strokeWidth={1.75} aria-hidden="true" /></button>
             <Reorder.Group as="div" axis="x" values={swatches} onReorder={setSwatches} className={styles.swatchList} role="listbox" aria-label="Saved colors" aria-orientation="horizontal">
-              <AnimatePresence initial={false}>
-                {swatches.map((entry, index) => <Reorder.Item key={entry.id} value={entry} as="div" className={styles.swatchSlot} dragElastic={.12}
-                  initial={reduced ? { opacity: 0 } : { opacity: 0, scale: .4 }} animate={{ opacity: 1, scale: 1 }}
-                  exit={reduced ? { opacity: 0 } : { opacity: 0, scale: .4, transition: { duration: duration.fast } }}
-                  transition={reduced ? instant : { ...spring.snappy, layout: spring.smooth }} whileDrag={reduced ? undefined : { scale: 1.15, zIndex: 2 }}
+              {/* Fork (MOTION.md): a saved swatch appears and leaves at once; only the drag to reorder moves. */}
+              {swatches.map((entry, index) => <Reorder.Item key={entry.id} value={entry} as="div" className={styles.swatchSlot} dragElastic={.12}
+                  transition={spring.snappy} whileDrag={{ scale: 1.15, zIndex: 2 }}
                   onDragStart={() => { dragged.current = true; }} onDragEnd={() => requestAnimationFrame(() => { dragged.current = false; })}>
                   <button ref={node => { if (node) swatchRefs.current.set(entry.id, node); else swatchRefs.current.delete(entry.id); }}
                     type="button" role="option" aria-selected={entry.color.toUpperCase() === hex} className={styles.swatch} data-current={entry.color.toUpperCase() === hex || undefined}
@@ -518,11 +429,10 @@ export function ColorPicker({
                     <Chip color={entry.color} className={styles.swatchChip} />
                   </button>
                 </Reorder.Item>)}
-              </AnimatePresence>
             </Reorder.Group>
           </div>
-        </motion.div>
-      </motion.div>
+        </div>
+      </div>
     </div>}
   </div>;
 }

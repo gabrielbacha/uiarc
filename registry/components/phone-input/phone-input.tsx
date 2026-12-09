@@ -1,11 +1,8 @@
 "use client";
 
-import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
-import type { ClipboardEvent as ReactClipboardEvent, CSSProperties, FocusEvent as ReactFocusEvent, KeyboardEvent as ReactKeyboardEvent } from "react";
-import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
-import type { Transition, Variants } from "motion/react";
+import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import type { ClipboardEvent as ReactClipboardEvent, FocusEvent as ReactFocusEvent, KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Check, ChevronDown, Search, X } from "lucide-react";
-import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./phone-input.module.css";
 
 /* ------------------------------------------------------------------------------------------------
@@ -202,31 +199,7 @@ export interface PhoneInputProps {
   onBlur?: (event: ReactFocusEvent<HTMLInputElement>) => void;
 }
 
-type Bezier = [number, number, number, number];
-const enterEase = [...motionTokens.ease.enter] as Bezier;
-const standardEase = [...motionTokens.ease.standard] as Bezier;
-const { blur } = motionTokens;
-/** Duration springs restated as stiffness and damping, so a retarget mid flight keeps the velocity it already has. */
-const physical = (visualDuration: number, bounce: number): Transition => {
-  const root = (2 * Math.PI) / (visualDuration * 1.2);
-  return { type: "spring", stiffness: root * root, damping: 2 * (1 - bounce) * root, mass: 1 };
-};
-const GROW = physical(.4, 0), SHRINK = physical(.32, 0), GLIDE = physical(.28, 0), WIDTH = physical(.42, 0);
-const PANEL_MAX = 340, CLOSED_RADIUS = 17, OPEN_RADIUS = 22, PAGE = 8;
-
-const subscribe = () => () => {};
-function useReducedFlag() {
-  const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
-  return !!useReducedMotion() && hydrated;
-}
-
-/** The flag and calling code roll in the direction of the list: a country further down rises from below. */
-const layerVariants: Variants = {
-  enter: (dir: number) => ({ opacity: 0, y: `${dir * .6}em`, filter: `blur(${blur.soft}px)` }),
-  rest: { opacity: 1, y: 0, filter: "blur(0px)", transitionEnd: { filter: "none" } },
-  exit: (dir: number) => ({ opacity: 0, y: `${dir * -.5}em`, filter: `blur(${blur.subtle}px)`, transition: { duration: .12, ease: standardEase } }),
-};
-const layerFade: Variants = { enter: { opacity: 0 }, rest: { opacity: 1, y: 0, filter: "none" }, exit: { opacity: 0, transition: { duration: .08 } } };
+const PAGE = 8;
 
 function matchesQuery(entry: PhoneCountry, needle: string) {
   if (!needle) return true;
@@ -244,32 +217,28 @@ function caretAfterDigits(text: string, count: number) {
   return text.length;
 }
 
+/** Fork (MOTION.md): the row appears and leaves at once (no height spring); an error fades in, opacity only, and later text swaps at once. */
 function MessageRow({ id, text, tone }: { id: string; text: string; tone: "hint" | "error" }) {
-  const reduced = useReducedFlag();
-  return <motion.span className={styles.messageSlot} initial={reduced ? false : { height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }}
-    exit={{ height: 0, opacity: 0, transition: reduced ? { duration: 0 } : { height: motionTokens.spring.smooth, opacity: { duration: motionTokens.duration.instant } } }}
-    transition={reduced ? { duration: 0 } : { height: motionTokens.spring.smooth, opacity: { duration: motionTokens.duration.fast } }}>
-    <AnimatePresence initial={false} mode="popLayout">
-      <motion.span key={text} id={id} className={tone === "error" ? styles.error : styles.hint} role={tone === "error" ? "alert" : undefined}
-        initial={reduced ? { opacity: 0 } : { opacity: 0, y: "0.35em", filter: `blur(${blur.soft}px)` }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-        exit={{ opacity: 0, transition: { duration: .1 } }} transition={{ duration: reduced ? .12 : motionTokens.duration.standard, ease: enterEase }}>{text}</motion.span>
-    </AnimatePresence>
-  </motion.span>;
+  return <span className={styles.messageSlot}>
+    <span id={id} className={tone === "error" ? styles.error : styles.hint} role={tone === "error" ? "alert" : undefined}>{text}</span>
+  </span>;
 }
 
 type Row = { key: string; entry: PhoneCountry };
 type Section = { key: string; label?: string; rows: Row[] };
 
 /**
- * A phone number field with a country picker. The country button grows into a searchable list, the number formats as it is
+ * A phone number field with a country picker. The country button opens a searchable list, the number formats as it is
  * typed with a faint guide showing the rest of the expected shape, pasted or autofilled international numbers pick their own
  * country, and the value comes out in E.164. Typing "+" in the number jumps into the picker with a calling code search.
+ * Fork (MOTION.md): the country button stays put; the list opens below the field like popover (160ms fade and .98 scale in
+ * CSS on `data-state`) and closes at once. No button-to-panel morph, gliding highlight, flag roll, blur or message height
+ * spring. No motion code.
  */
 export const PhoneInput = forwardRef<HTMLInputElement, PhoneInputProps>(function PhoneInput({
   label, hideLabel = false, value, defaultValue, onValueChange, country: countryProp, defaultCountry = "US", onCountryChange, countries,
   preferredCountries = ["US", "CA", "GB"], description, error, validate = true, disabled = false, required, name, id, className, onBlur,
 }, forwardedRef) {
-  const reduced = useReducedFlag();
   const uid = useId();
   const inputId = id ?? `${uid}-number`;
   const listId = `${uid}-list`;
@@ -406,7 +375,6 @@ export const PhoneInput = forwardRef<HTMLInputElement, PhoneInputProps>(function
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState<string | null>(null);
-  const [roll, setRoll] = useState(1);
   const needle = query.trim().toLowerCase();
 
   const sections = useMemo<Section[]>(() => {
@@ -423,88 +391,33 @@ export const PhoneInput = forwardRef<HTMLInputElement, PhoneInputProps>(function
   }, [needle, pool, preferredCountries]);
   const rows = useMemo(() => sections.flatMap(section => section.rows), [sections]);
   const activeKey = active !== null && rows.some(row => row.key === active) ? active : rows[0]?.key ?? null;
-  const orderOf = useMemo(() => new Map([...pool].sort((a, b) => a.name.localeCompare(b.name)).map((entry, index) => [entry.iso, index])), [pool]);
 
   const rootRef = useRef<HTMLDivElement>(null);
-  const controlRef = useRef<HTMLDivElement>(null);
-  const measureRef = useRef<HTMLSpanElement>(null);
-  const listFaceRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const rowRefs = useRef(new Map<string, HTMLElement>());
 
-  /* One surface whose width, height, and corners spring between the country button and the open list. */
-  const anchorW = useMotionValue<number | string>("auto");
-  const shapeW = useMotionValue<number | string>("100%"), shapeH = useMotionValue<number | string>("100%"), radius = useMotionValue(CLOSED_RADIUS);
-  const sizes = useRef({ trigger: 0, lid: 0, panel: 0, list: 0 });
-  const live = useRef({ open: false, reduced: false, measured: false });
-  useLayoutEffect(() => { live.current.reduced = reduced; }, [reduced]);
-
-  const place = useCallback((animated: boolean) => {
-    const { trigger, lid, panel, list } = sizes.current;
-    if (!trigger || !lid) return;
-    const isOpen = live.current.open;
-    const next = isOpen ? { w: Math.max(trigger, panel), h: lid + 2 + list, r: OPEN_RADIUS } : { w: trigger, h: lid, r: CLOSED_RADIUS };
-    if (!animated || live.current.reduced || !live.current.measured) {
-      anchorW.jump(trigger); shapeW.jump(next.w); shapeH.jump(next.h); radius.jump(next.r);
-      live.current.measured = true;
-      return;
-    }
-    const growing = isOpen;
-    animate(anchorW, trigger, WIDTH);
-    animate(shapeW, next.w, growing ? GROW : SHRINK);
-    animate(shapeH, next.h, growing ? GROW : SHRINK);
-    animate(radius, next.r, growing ? GROW : SHRINK);
-  }, [anchorW, radius, shapeH, shapeW]);
-
-  const read = useCallback(() => {
-    const measure = measureRef.current, control = controlRef.current, face = listFaceRef.current, root = rootRef.current;
-    if (!measure || !control || !face || !root) return false;
-    const panel = Math.min(PANEL_MAX, control.offsetWidth);
-    root.style.setProperty("--pi-panel-w", `${panel}px`);
-    const previous = sizes.current;
-    const next = { trigger: measure.offsetWidth, lid: control.clientHeight, panel, list: face.offsetHeight };
-    sizes.current = next;
-    return next.trigger !== previous.trigger || next.lid !== previous.lid || next.panel !== previous.panel || (live.current.open && next.list !== previous.list);
-  }, []);
-
-  useLayoutEffect(() => {
-    const measure = measureRef.current, control = controlRef.current, face = listFaceRef.current;
-    if (read()) place(live.current.measured);
-    if (!measure || !control || !face || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => { if (read()) place(live.current.measured); });
-    observer.observe(measure); observer.observe(control); observer.observe(face);
-    return () => observer.disconnect();
-  }, [place, read]);
-
   const pendingFocus = useRef<"trigger" | "search" | "number" | null>(null);
   useLayoutEffect(() => {
-    if (live.current.open !== open) { live.current.open = open; read(); place(true); }
     const target = pendingFocus.current;
     pendingFocus.current = null;
     if (target === "search") searchRef.current?.focus({ preventScroll: true });
     if (target === "trigger") triggerRef.current?.focus({ preventScroll: true });
     if (target === "number") { const input = inputRef.current; input?.focus({ preventScroll: true }); input?.setSelectionRange(input.value.length, input.value.length); }
-  }, [open, place, read]);
+  }, [open]);
 
-  /* The highlight glides between rows on its own spring. */
-  const hy = useMotionValue(0), hh = useMotionValue(0), ho = useMotionValue(0);
+  /* The active row keeps itself in view when the keyboard or a search moves it; its highlight is a CSS background. */
   const scrollIntent = useRef(false);
   useLayoutEffect(() => {
     const node = open && activeKey ? rowRefs.current.get(activeKey) : undefined;
-    if (!node) { animate(ho, 0, { duration: reduced || !open ? 0 : .12, ease: standardEase }); return; }
-    const top = node.offsetTop, height = node.offsetHeight;
-    if (ho.get() < .05 || reduced) { hy.jump(top); hh.jump(height); } else { animate(hy, top, GLIDE); animate(hh, height, GLIDE); }
-    animate(ho, 1, { duration: reduced ? 0 : .12, ease: enterEase });
     const scroller = scrollRef.current;
-    if (scroller && scrollIntent.current) {
-      scrollIntent.current = false;
-      const pad = 6;
-      if (top < scroller.scrollTop + pad) scroller.scrollTop = top - pad;
-      else if (top + height > scroller.scrollTop + scroller.clientHeight - pad) scroller.scrollTop = top + height - scroller.clientHeight + pad;
-    }
-  }, [activeKey, hh, ho, hy, open, reduced, sections]);
+    if (!node || !scroller || !scrollIntent.current) return;
+    scrollIntent.current = false;
+    const top = node.offsetTop, height = node.offsetHeight, pad = 6;
+    if (top < scroller.scrollTop + pad) scroller.scrollTop = top - pad;
+    else if (top + height > scroller.scrollTop + scroller.clientHeight - pad) scroller.scrollTop = top + height - scroller.clientHeight + pad;
+  }, [activeKey, open, sections]);
 
   function openList(seed = "") {
     if (disabled || open) return;
@@ -524,7 +437,6 @@ export const PhoneInput = forwardRef<HTMLInputElement, PhoneInputProps>(function
   function pick(entry: PhoneCountry | undefined) {
     if (!entry) return;
     if (entry.iso !== current.iso) {
-      setRoll(Math.sign((orderOf.get(entry.iso) ?? 0) - (orderOf.get(current.iso) ?? 0)) || 1);
       const nextDigits = capDigits(entry, digits);
       if (countryProp === undefined) setState({ iso: entry.iso, digits: nextDigits });
       else setState(last => ({ ...last, digits: nextDigits }));
@@ -585,89 +497,24 @@ export const PhoneInput = forwardRef<HTMLInputElement, PhoneInputProps>(function
   const showCheck = status === "valid";
   const invalid = !!message;
   const describedBy = [description ? hintId : null, message ? errorId : null].filter(Boolean).join(" ") || undefined;
-  const rootStyle = { "--pi-closed-r": `${CLOSED_RADIUS}px` } as CSSProperties;
 
   const face = (entry: PhoneCountry) => <>
     <span className={styles.flag} aria-hidden="true">{flagOf(entry.iso)}</span>
     <span className={styles.dial}>+{entry.dial}</span>
   </>;
 
-  return <div ref={rootRef} className={[styles.field, className].filter(Boolean).join(" ")} style={rootStyle} data-open={open || undefined} data-disabled={disabled || undefined} onBlur={onRootBlur}>
+  return <div ref={rootRef} className={[styles.field, className].filter(Boolean).join(" ")} data-open={open || undefined} data-disabled={disabled || undefined} onBlur={onRootBlur}>
     <label htmlFor={inputId} className={hideLabel ? styles.srOnly : styles.label}>{label}</label>
 
-    <div ref={controlRef} className={styles.control} data-invalid={invalid || undefined}>
-      <motion.div className={styles.anchor} style={{ width: anchorW }}>
-        {/* Sizes the closed button: same padding and content, so the width spring has a target before anything moves. */}
-        <span ref={measureRef} className={`${styles.trigger} ${styles.measure}`} aria-hidden="true">{face(current)}</span>
-
-        <motion.div className={styles.shape} style={{ width: shapeW, height: shapeH, borderRadius: radius }}>
-          <div className={styles.lid}>
-            <button ref={triggerRef} type="button" className={styles.trigger} disabled={disabled} inert={open || undefined} tabIndex={open ? -1 : 0}
-              aria-haspopup="listbox" aria-expanded={open} aria-controls={listId} aria-label={`Country, ${current.name} +${current.dial}`}
-              onClick={() => (open ? close("trigger") : openList())} onKeyDown={onTriggerKeyDown}>
-              <span className={styles.slot} data-hidden={open || undefined}>
-                <AnimatePresence initial={false} custom={roll}>
-                  <motion.span key={current.iso} className={styles.layer} custom={roll} variants={reduced ? layerFade : layerVariants} initial="enter" animate="rest" exit="exit"
-                    transition={reduced ? { duration: .12 } : { y: GLIDE, opacity: { duration: .2, ease: enterEase }, filter: { duration: .22, ease: enterEase } }}>
-                    {face(current)}
-                  </motion.span>
-                </AnimatePresence>
-              </span>
-            </button>
-
-            <motion.div className={styles.searchRow} inert={!open || undefined} initial={false}
-              animate={open ? { opacity: 1, filter: "blur(0px)" } : { opacity: 0, filter: reduced ? "blur(0px)" : `blur(${blur.subtle}px)` }}
-              transition={open ? { duration: .18, ease: enterEase, delay: reduced ? 0 : .05 } : { duration: .1, ease: standardEase }}>
-              <Search className={styles.searchIcon} size={16} strokeWidth={1.75} aria-hidden="true" />
-              <input ref={searchRef} className={styles.search} type="text" role="combobox" aria-label="Search countries or calling codes" aria-expanded={open} aria-controls={listId}
-                aria-autocomplete="list" aria-activedescendant={open && activeKey ? optionId(activeKey) : undefined} placeholder="Country or code" value={query}
-                autoComplete="off" spellCheck={false} onChange={event => onQuery(event.target.value)} onKeyDown={onSearchKeyDown} />
-              <AnimatePresence initial={false}>
-                {query && <motion.button key="clear" type="button" className={styles.clear} aria-label="Clear search" onPointerDown={event => event.preventDefault()}
-                  onClick={() => { onQuery(""); searchRef.current?.focus(); }}
-                  initial={{ opacity: 0, scale: .6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: .6, transition: { duration: .1 } }} transition={reduced ? { duration: 0 } : GLIDE}>
-                  <X size={14} strokeWidth={1.75} aria-hidden="true" />
-                </motion.button>}
-              </AnimatePresence>
-              <button type="button" className={styles.closeHit} aria-label="Close country list" onClick={() => close("trigger")} />
-            </motion.div>
-
-            <motion.span className={styles.chevron} aria-hidden="true" initial={false} animate={{ rotate: open ? 180 : 0 }} transition={reduced ? { duration: 0 } : GLIDE}>
-              <ChevronDown size={16} strokeWidth={1.75} />
-            </motion.span>
-          </div>
-
-          <motion.div ref={listFaceRef} className={styles.listFace} inert={!open || undefined} aria-hidden={!open || undefined} initial={false}
-            animate={open ? { opacity: 1, y: 0, filter: "blur(0px)" } : { opacity: 0, y: reduced ? 0 : -6, filter: reduced ? "blur(0px)" : `blur(${blur.subtle}px)` }}
-            transition={open ? { y: GROW, opacity: { duration: .2, ease: enterEase, delay: reduced ? 0 : .04 }, filter: { duration: .22, ease: enterEase, delay: .04 } } : { duration: .1, ease: standardEase }}>
-            <div ref={scrollRef} className={styles.scroll}>
-              <div id={listId} className={styles.options} role="listbox" aria-label="Countries">
-                <motion.span className={styles.highlight} style={{ y: hy, height: hh, opacity: ho }} aria-hidden="true" />
-                {sections.map(section => {
-                  const body = section.rows.map(row => {
-                    const selected = row.entry.iso === current.iso;
-                    return <div key={row.key} id={optionId(row.key)} role="option" aria-selected={selected} className={styles.option} data-active={row.key === activeKey || undefined}
-                      ref={node => { if (node) rowRefs.current.set(row.key, node); else rowRefs.current.delete(row.key); }}
-                      onPointerMove={event => { if (event.pointerType === "mouse" && row.key !== activeKey) setActive(row.key); }}
-                      onPointerDown={event => event.preventDefault()} onClick={() => pick(row.entry)}>
-                      <span className={styles.flag} aria-hidden="true">{flagOf(row.entry.iso)}</span>
-                      <span className={styles.name}>{row.entry.name}</span>
-                      <span className={styles.meta}>+{row.entry.dial}</span>
-                      <span className={styles.check} data-on={selected || undefined} aria-hidden="true"><Check size={16} strokeWidth={1.75} /></span>
-                    </div>;
-                  });
-                  return section.label
-                    ? <div key={section.key} role="group" aria-labelledby={`${uid}-${section.key}`} className={styles.group}>
-                      <div id={`${uid}-${section.key}`} className={styles.groupLabel} role="presentation">{section.label}</div>{body}
-                    </div>
-                    : <div key={section.key} role="presentation" className={styles.group}>{body}</div>;
-                })}
-                {rows.length === 0 && <p className={styles.empty}>No countries match “{query.trim()}”</p>}
-              </div>
-            </div>
-          </motion.div>
-        </motion.div>
-      </motion.div>
+    <div className={styles.control} data-invalid={invalid || undefined}>
+      <div className={styles.anchor}>
+        <button ref={triggerRef} type="button" className={styles.trigger} disabled={disabled}
+          aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined} aria-label={`Country, ${current.name} +${current.dial}`}
+          onClick={() => (open ? close("trigger") : openList())} onKeyDown={onTriggerKeyDown}>
+          <span className={styles.slot}>{face(current)}</span>
+          <span className={styles.chevron} aria-hidden="true"><ChevronDown size={16} strokeWidth={1.75} /></span>
+        </button>
+      </div>
 
       <div className={styles.numberWrap}>
         <span className={styles.guide} aria-hidden="true"><span className={styles.guideTyped}>{formatted}</span>{guide}</span>
@@ -675,18 +522,49 @@ export const PhoneInput = forwardRef<HTMLInputElement, PhoneInputProps>(function
           aria-invalid={invalid || undefined} aria-describedby={describedBy} aria-label={hideLabel ? label : undefined}
           onChange={event => onNumberChange(event.currentTarget)} onKeyDown={onNumberKeyDown} onPaste={onPaste}
           onBlur={event => { setTouched(digits.length > 0); onBlur?.(event); }} />
-        <AnimatePresence initial={false}>
-          {showCheck && <motion.span key="ok" className={styles.valid} aria-hidden="true"
-            initial={reduced ? { opacity: 0 } : { opacity: 0, scale: .6, filter: `blur(${blur.subtle}px)` }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-            exit={{ opacity: 0, scale: reduced ? 1 : .8, transition: { duration: .1 } }} transition={reduced ? { duration: .12 } : motionTokens.spring.snappy}>
-            <Check size={16} strokeWidth={2} />
-          </motion.span>}
-        </AnimatePresence>
+        {showCheck && <span className={styles.valid} aria-hidden="true"><Check size={16} strokeWidth={2} /></span>}
       </div>
+
+      {open && <div className={styles.panel} data-state="open">
+        <div className={styles.searchRow}>
+          <Search className={styles.searchIcon} size={16} strokeWidth={1.75} aria-hidden="true" />
+          <input ref={searchRef} className={styles.search} type="text" role="combobox" aria-label="Search countries or calling codes" aria-expanded={open} aria-controls={listId}
+            aria-autocomplete="list" aria-activedescendant={activeKey ? optionId(activeKey) : undefined} placeholder="Country or code" value={query}
+            autoComplete="off" spellCheck={false} onChange={event => onQuery(event.target.value)} onKeyDown={onSearchKeyDown} />
+          {query && <button type="button" className={styles.clear} aria-label="Clear search" onPointerDown={event => event.preventDefault()}
+            onClick={() => { onQuery(""); searchRef.current?.focus(); }}>
+            <X size={14} strokeWidth={1.75} aria-hidden="true" />
+          </button>}
+        </div>
+        <div ref={scrollRef} className={styles.scroll}>
+          <div id={listId} className={styles.options} role="listbox" aria-label="Countries">
+            {sections.map(section => {
+              const body = section.rows.map(row => {
+                const selected = row.entry.iso === current.iso;
+                return <div key={row.key} id={optionId(row.key)} role="option" aria-selected={selected} className={styles.option} data-active={row.key === activeKey || undefined}
+                  ref={node => { if (node) rowRefs.current.set(row.key, node); else rowRefs.current.delete(row.key); }}
+                  onPointerMove={event => { if (event.pointerType === "mouse" && row.key !== activeKey) setActive(row.key); }}
+                  onPointerDown={event => event.preventDefault()} onClick={() => pick(row.entry)}>
+                  <span className={styles.flag} aria-hidden="true">{flagOf(row.entry.iso)}</span>
+                  <span className={styles.name}>{row.entry.name}</span>
+                  <span className={styles.meta}>+{row.entry.dial}</span>
+                  <span className={styles.check} data-on={selected || undefined} aria-hidden="true"><Check size={16} strokeWidth={1.75} /></span>
+                </div>;
+              });
+              return section.label
+                ? <div key={section.key} role="group" aria-labelledby={`${uid}-${section.key}`} className={styles.group}>
+                  <div id={`${uid}-${section.key}`} className={styles.groupLabel} role="presentation">{section.label}</div>{body}
+                </div>
+                : <div key={section.key} role="presentation" className={styles.group}>{body}</div>;
+            })}
+            {rows.length === 0 && <p className={styles.empty}>No countries match “{query.trim()}”</p>}
+          </div>
+        </div>
+      </div>}
     </div>
 
-    <AnimatePresence initial={false}>{description && !message && <MessageRow key="hint" id={hintId} text={description} tone="hint" />}</AnimatePresence>
-    <AnimatePresence initial={false}>{message && <MessageRow key="error" id={errorId} text={message} tone="error" />}</AnimatePresence>
+    {description && !message && <MessageRow id={hintId} text={description} tone="hint" />}
+    {message && <MessageRow id={errorId} text={message} tone="error" />}
     {name && <input type="hidden" name={name} value={e164} />}
     <span className={styles.srOnly} role="status" aria-live="polite">{announcement || (showCheck ? `Valid ${current.name} number` : "")}</span>
   </div>;

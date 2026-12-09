@@ -1,4 +1,4 @@
-/* The root holds the control in the flow of the page; the pill inside it springs between faces. */
+/* The root holds the control in the flow of the page; the pill inside it sizes itself to the current face. */
 .root {
   position: relative;
   display: inline-flex;
@@ -14,9 +14,8 @@
 }
 
 /*
- * One neutral pill for every state. Only its width moves; corners, text and border never scale, so nothing distorts.
- * Every face sits at its natural width against the pill's leading edge, so text never slides or squeezes: the question
- * starts where the label was, and the springing edge reveals the rest. The border is an overlay so it never changes a measurement.
+ * One neutral pill for every state. Fork (MOTION.md): it takes the width of the current face at once; nothing springs.
+ * The border is an overlay so it never changes a measurement.
  */
 .surface {
   position: relative;
@@ -36,8 +35,9 @@
 
 .face { display: flex; flex: none; height: 100%; align-items: center; gap: 2px; padding: 0 4px; white-space: nowrap; }
 .face[data-face="idle"] { padding: 0; }
-/* A leaving face steps out of the flow, exactly where it was, and fades while the pill springs to the next one. */
-.face[inert] { position: absolute; top: 0; inset-inline-start: 0; pointer-events: none; }
+/* A face that replaces another fades in; the old one is gone at once. */
+.face[data-enter] { animation: face-in var(--duration-fast) var(--ease-out); }
+@keyframes face-in { from { opacity: 0; } }
 .part { display: inline-flex; height: 100%; align-items: center; }
 
 .trigger {
@@ -94,7 +94,8 @@
 
 /* Hold: a solid copy of the button, label and all, revealed from the left as the hold fills; the label inverts as the edge passes. */
 .root[data-mode="hold"] .confirm { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.fill { position: absolute; inset: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--danger); color: var(--background); pointer-events: none; }
+.fill { position: absolute; inset: 0; overflow: hidden; border-radius: var(--radius-pill); background: var(--danger); color: var(--background); pointer-events: none; }
+.fillLabel { position: absolute; inset: 0; display: inline-flex; align-items: center; justify-content: center; }
 .root[data-tone="neutral"] .fill { background: var(--accent-strong); color: var(--accent-foreground); }
 
 .status { gap: 8px; padding: 0 10px 0 12px; color: var(--foreground); font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -112,11 +113,11 @@
 
 .ring { width: 16px; height: 16px; }
 .ringTrack { stroke: var(--border); }
-.ringFill { stroke: var(--danger); }
+.ringFill { stroke: var(--danger); stroke-dasharray: 1; transform: rotate(-90deg); transform-origin: 8px 8px; animation: ring-drain linear forwards; }
+@keyframes ring-drain { to { stroke-dashoffset: 1; } }
 .root[data-tone="neutral"] .ringFill { stroke: var(--accent); }
-/* Seconds keep one tabular width while the digits swap. */
-.seconds { display: inline-grid; min-width: 1ch; color: var(--foreground); font-variant-numeric: tabular-nums; }
-.digit { grid-area: 1 / 1; }
+/* Seconds keep one tabular width as they tick down. */
+.seconds { display: inline-block; min-width: 1ch; color: var(--foreground); font-variant-numeric: tabular-nums; }
 
 /* No focus rings anywhere in the control; keyboard focus reads through fill (below). */
 .root, .root :focus { outline: none; }

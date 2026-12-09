@@ -20,6 +20,12 @@
 /* The nudge only eases once the switch has settled, so a theme that arrives during hydration lands without motion. */
 .settled .iconWrap { transition: transform var(--duration-spring) var(--ease-spring); }
 .icon { position: absolute; display: grid; width: 18px; height: 18px; place-items: center; }
+/* Fork (MOTION.md): the hidden icon sits turned and shrunk; CSS swaps the two (no blur, at most 220ms). Before the switch
+   settles the swap is instant, so a theme that arrives during hydration lands without motion. */
+.icon:not([data-visible]) { opacity: 0; }
+.sun:not([data-visible]) { transform: scale(.7) rotate(30deg); }
+.moon:not([data-visible]) { transform: scale(.7) rotate(-30deg); }
+.settled .icon { transition: opacity var(--duration-fast) var(--ease-out), transform var(--duration-spring) var(--ease-spring); }
 .label { white-space: nowrap; }
 /* Each variant nudges the icon the way its page transition travels, and eases back when the theme returns. */
 .themeSwitch.reveal[data-theme="dark"] .iconWrap { transform: scale(1.08); }
@@ -28,4 +34,6 @@
 .themeSwitch.rise[data-theme="dark"] .iconWrap { transform: translateY(-2px); }
 @media (prefers-reduced-motion: reduce) {
   .settled .iconWrap { transition: none; }
+  .icon:not([data-visible]) { transform: none; }
+  .settled .icon { transition: opacity var(--duration-fast) var(--ease-out); }
 }
