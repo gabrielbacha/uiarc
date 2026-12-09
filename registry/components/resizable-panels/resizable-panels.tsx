@@ -2,8 +2,8 @@
 
 import { Children, Fragment, isValidElement, useEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactElement, ReactNode } from "react";
-import { AnimatePresence, animate, motion, motionValue, useReducedMotion, useTransform } from "motion/react";
-import type { AnimationPlaybackControls, MotionValue, TargetAndTransition, Transition } from "motion/react";
+import { animate, motion, motionValue, useReducedMotion, useTransform } from "motion/react";
+import type { AnimationPlaybackControls, MotionValue, Transition } from "motion/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./resizable-panels.module.css";
@@ -60,10 +60,6 @@ const collapseAt = (min: number) => min - Math.max(min * .5, 40);
 const project = (velocity: number, rate = .99) => velocity / 1000 * rate / (1 - rate);
 const toShares = (values: number[]) => { const total = values.reduce((sum, value) => sum + value, 0) || 1; return values.map(value => value / total * 100); };
 
-const tabIn: TargetAndTransition = { opacity: 0, scale: .6, filter: `blur(${motionTokens.blur.subtle}px)` };
-const tabRest: TargetAndTransition = { opacity: 1, scale: 1, filter: "blur(0px)" };
-const tabOut: TargetAndTransition = { ...tabIn, transition: { duration: motionTokens.duration.fast, ease: [...motionTokens.ease.standard] } };
-const tabEnter = { ...motionTokens.spring.snappy, opacity: { duration: motionTokens.duration.fast, ease: [...motionTokens.ease.enter] }, filter: { duration: motionTokens.duration.fast, ease: [...motionTokens.ease.enter] } } as const;
 
 function velocityOf(samples: [number, number][], now: number) {
   const recent = samples.filter(([time]) => now - time <= 90);
@@ -330,7 +326,7 @@ export function ResizablePanels({ label, children, onLayoutChange, className }: 
   return <div ref={groupRef} className={[styles.group, className].filter(Boolean).join(" ")} role="group" aria-label={label} data-resizing={resizing !== null || undefined}>
     {configs.map((config, index) => <Fragment key={config.id}>
       {index > 0 && <Handle before={configs[index - 1]!} after={config} share={shares[index - 1]!} available={available} limits={available ? limits(index - 1, shares[index - 1]! / 100 * available, shares[index]! / 100 * available) : null}
-        mode={collapsed[index - 1] ? "before" : collapsed[index] ? "after" : "open"} active={resizing === index - 1} reduced={reduced}
+        mode={collapsed[index - 1] ? "before" : collapsed[index] ? "after" : "open"} active={resizing === index - 1}
         onPointerDown={event => onPointerDown(index - 1, event)} onPointerMove={onPointerMove} onPointerUp={event => finish(event, false)} onPointerCancel={event => finish(event, true)}
         onKeyDown={event => onKeyDown(index - 1, event)} onDoubleClick={reset} />}
       <Pane config={config} size={sizes[index]!} fade={fades[index]!} collapsed={collapsed[index]!} free={free[index]!} anchor={index === 0 && count > 1 ? "end" : "start"} minTotal={minTotal} gaps={count - 1} paneRef={node => { panelRefs.current[index] = node; }} />
@@ -350,13 +346,13 @@ function Pane({ config, size, fade, collapsed, free, anchor, minTotal, gaps, pan
 }
 
 type HandleProps = {
-  before: ResizablePanelProps; after: ResizablePanelProps; share: number; available: number; limits: { lo: number; hi: number } | null; mode: Mode; active: boolean; reduced: boolean;
+  before: ResizablePanelProps; after: ResizablePanelProps; share: number; available: number; limits: { lo: number; hi: number } | null; mode: Mode; active: boolean;
   onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void; onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => void; onPointerUp: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerCancel: (event: ReactPointerEvent<HTMLDivElement>) => void; onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => void; onDoubleClick: () => void;
 };
 
 /** A one pixel divider with a wider grab area. It shows a grip while hovered or dragged, and a restore tab once a neighbouring pane is hidden. */
-function Handle({ before, after, share, available, limits, mode, active, reduced, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onKeyDown, onDoubleClick }: HandleProps) {
+function Handle({ before, after, share, available, limits, mode, active, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onKeyDown, onDoubleClick }: HandleProps) {
   const now = Math.round(share);
   const min = limits && available ? Math.round(limits.lo / available * 100) : 0;
   const max = limits && available ? Math.round(limits.hi / available * 100) : 100;
@@ -365,11 +361,10 @@ function Handle({ before, after, share, available, limits, mode, active, reduced
     aria-valuetext={hidden ? `${hidden} hidden, press Enter to show` : `${now}%`} className={styles.handle} data-collapsed={mode === "open" ? undefined : mode} data-active={active || undefined}
     onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onKeyDown={onKeyDown} onDoubleClick={onDoubleClick}>
     <span className={styles.grip} aria-hidden="true" />
-    <AnimatePresence initial={false}>
-      {mode !== "open" && <motion.span key={mode} className={styles.restore} data-side={mode} aria-hidden="true" initial={reduced ? { opacity: 0 } : tabIn} animate={tabRest} exit={reduced ? { opacity: 0, transition: { duration: motionTokens.duration.instant } } : tabOut} transition={reduced ? { duration: motionTokens.duration.instant } : tabEnter}>
+    {/* Fork (MOTION.md): the restore tab fades in (opacity only) and goes at once; no scale or blur. */}
+    {mode !== "open" && <span key={mode} className={styles.restore} data-side={mode} aria-hidden="true">
         {mode === "before" ? <ChevronRight size={14} strokeWidth={1.75} /> : <ChevronLeft size={14} strokeWidth={1.75} />}
-      </motion.span>}
-    </AnimatePresence>
+      </span>}
   </div>;
 }
 

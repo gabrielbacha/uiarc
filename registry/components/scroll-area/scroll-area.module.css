@@ -54,7 +54,8 @@
   position: absolute;
   border-radius: var(--radius-pill);
   background: color-mix(in oklab, var(--foreground) 30%, transparent);
-  transition: width var(--duration-fast) var(--ease-standard), height var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard);
+  /* Fork (MOTION.md): only the colour transitions; the thumb widens on hover at once (width is not animated). */
+  transition: background-color var(--duration-fast) var(--ease-standard);
 }
 .track[data-axis="y"] .thumb::after { top: 0; right: 3px; bottom: 0; width: 5px; }
 .track[data-axis="x"] .thumb::after { right: 0; bottom: 3px; left: 0; height: 5px; }

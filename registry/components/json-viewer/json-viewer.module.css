@@ -19,13 +19,14 @@
 
 /* Tree. Rows are one fixed height, so scrolling can aim at where a row will settle. */
 .tree { position: relative; max-height: var(--json-max-height, 420px); padding: 6px; overflow: auto; overflow-anchor: none; overscroll-behavior: contain; font-family: var(--mono); font-size: 13px; font-variant-ligatures: none; letter-spacing: 0; scrollbar-width: thin; }
+/* Fork (MOTION.md): rows appear and leave at once; the highlight is a plain fill on the current row. */
 .row { position: relative; border-radius: 10px; cursor: default; outline: none; -webkit-tap-highlight-color: transparent; }
 .highlight { position: absolute; inset: 1px 0; border-radius: 9px; background: var(--surface-muted); }
 .line { position: relative; display: flex; height: 30px; min-width: 0; align-items: center; gap: 6px; padding-right: 6px; padding-left: calc(4px + var(--level, 0) * var(--indent)); white-space: nowrap; }
 .row[data-kind="node"] .line { cursor: pointer; }
 
-.chevron { display: inline-grid; width: 14px; height: 14px; flex: none; place-items: center; color: var(--text-muted); transition: transform var(--duration-spring) var(--ease-spring), color var(--duration-fast) var(--ease-standard); }
-.chevron[data-open] { transform: rotate(90deg); }
+.chevron { display: inline-grid; width: 14px; height: 14px; flex: none; place-items: center; color: var(--text-muted); transition: rotate var(--duration-standard) var(--ease-out), color var(--duration-fast) var(--ease-out); }
+.chevron[data-open] { rotate: 90deg; }
 .row[data-active] .chevron[data-branch] { color: var(--foreground); }
 
 .key { flex: none; max-width: 45%; overflow: hidden; color: var(--foreground); text-overflow: ellipsis; }

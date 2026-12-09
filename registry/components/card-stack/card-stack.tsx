@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
-import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
+import { animate, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
 import type { MotionValue } from "motion/react";
 import { Check, RotateCcw, X } from "lucide-react";
 import { motionTokens } from "@/lib/motion-tokens";
@@ -69,8 +69,9 @@ const unresistY = (shown: number) => {
   return Math.sign(shown) * (FREE_Y + (1 / (1 - stretch / STRETCH_Y) - 1) * STRETCH_Y / .55);
 };
 const clampUnit = (value: number) => Math.min(1, Math.max(0, value));
-const throwSpring = { type: "spring", visualDuration: .5, bounce: 0 } as const;
-const fadeOut = { duration: .22, delay: .12, ease: [...motionTokens.ease.standard] } as const;
+/** Fork (MOTION.md): the throw keeps the release velocity on the standard gesture spring, and the card fades out sooner. */
+const throwSpring = motionTokens.spring.smooth;
+const fadeOut = { duration: motionTokens.duration.standard, delay: .06, ease: [...motionTokens.ease.exit] } as const;
 const reducedFade = { duration: .15, ease: "linear" } as const;
 
 function velocityOf(samples: { t: number; x: number; y: number }[], now: number): Point {
@@ -237,9 +238,9 @@ function StackCard({ id, depth, decision, returnFrom, interactive, zIndex, label
   </motion.div>;
 }
 
-function Control({ children, onClick, disabled, reduced, tone }: { children: ReactNode; onClick: () => void; disabled: boolean; reduced: boolean; tone?: "primary" | "quiet" }) {
-  // aria-disabled keeps focus on the button when the stack runs out, instead of dropping it to the page.
-  return <motion.button type="button" className={styles.control} data-tone={tone} aria-disabled={disabled || undefined} onClick={() => { if (!disabled) onClick(); }} whileTap={{ scale: reduced || disabled ? 1 : .97 }} transition={motionTokens.spring.snappy}>{children}</motion.button>;
+function Control({ children, onClick, disabled, tone }: { children: ReactNode; onClick: () => void; disabled: boolean; tone?: "primary" | "quiet" }) {
+  // aria-disabled keeps focus on the button when the stack runs out, instead of dropping it to the page. The press scale is CSS.
+  return <button type="button" className={styles.control} data-tone={tone} aria-disabled={disabled || undefined} onClick={() => { if (!disabled) onClick(); }}>{children}</button>;
 }
 
 /** Renders a custom empty state; the reset handler travels as a prop so render never touches the stack's refs. */
@@ -290,12 +291,12 @@ export function CardStack<T>({ items, getKey, getLabel, renderCard, onDecide, on
 
   function reset() {
     if (!history.length) return;
-    // The deck deals itself back: the card that will sit deepest returns first, the top card last.
+    // The visible cards fly back together. Fork (MOTION.md): no dealing stagger.
     const count = Math.min(VISIBLE, items.length);
     const back: Record<string, Return> = {};
     items.slice(0, count).forEach((item, index) => {
       const key = getKey(item), exit = exits.current[key];
-      if (exit && index < position) back[key] = { ...exit, delay: (count - 1 - index) * .06 };
+      if (exit && index < position) back[key] = { ...exit, delay: 0 };
     });
     setPosition(0);
     setHistory([]);
@@ -350,19 +351,17 @@ export function CardStack<T>({ items, getKey, getLabel, renderCard, onDecide, on
           onGone={cardKey => setFlying(current => current.filter(entry => entry !== cardKey))}
         >{renderCard(item)}</StackCard>;
       })}
-      <AnimatePresence initial={false}>
-        {empty && <motion.div key="empty" className={styles.empty} initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8, filter: `blur(${motionTokens.blur.soft}px)` }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, transition: { duration: motionTokens.duration.instant } }} transition={reduced ? reducedFade : { duration: motionTokens.duration.standard, ease: [...motionTokens.ease.enter] }}>
+      {empty && <div className={styles.empty}>
           {renderEmpty ? <EmptySlot render={renderEmpty} onReset={reset} /> : <>
             <p className={styles.emptyTitle}>All cards reviewed</p>
             <button type="button" className={styles.control} onClick={reset}><RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" />Start over</button>
           </>}
-        </motion.div>}
-      </AnimatePresence>
+      </div>}
     </div>
     <div className={styles.controls}>
-      <Control onClick={() => decide("left")} disabled={!top} reduced={reduced}><X size={16} strokeWidth={1.75} aria-hidden="true" />{labels.left}</Control>
-      <Control onClick={undo} disabled={!history.length} reduced={reduced} tone="quiet"><RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" /><span className={styles.controlLabel}>Undo</span></Control>
-      <Control onClick={() => decide("right")} disabled={!top} reduced={reduced} tone="primary"><Check size={16} strokeWidth={1.75} aria-hidden="true" />{labels.right}</Control>
+      <Control onClick={() => decide("left")} disabled={!top}><X size={16} strokeWidth={1.75} aria-hidden="true" />{labels.left}</Control>
+      <Control onClick={undo} disabled={!history.length} tone="quiet"><RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" /><span className={styles.controlLabel}>Undo</span></Control>
+      <Control onClick={() => decide("right")} disabled={!top} tone="primary"><Check size={16} strokeWidth={1.75} aria-hidden="true" />{labels.right}</Control>
     </div>
     <p id={hintId} className={styles.srOnly}>Drag the top card, or use the left and right arrow keys to {labels.left.toLowerCase()} or {labels.right.toLowerCase()} it. Backspace undoes the last decision.</p>
     <p className={styles.srOnly} role="status" aria-live="polite">{message}</p>

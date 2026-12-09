@@ -33,7 +33,6 @@ const { spring } = motionTokens;
 /** Motion drops velocity on time-defined springs, so hand-offs run the same springs written as stiffness and damping, settling far below a pixel. */
 const physical = ({ visualDuration, bounce }: { visualDuration: number; bounce: number }) => { const root = (2 * Math.PI) / (visualDuration * 1.2); return { type: "spring" as const, stiffness: root * root, damping: 2 * (1 - bounce) * root, restDelta: .002, restSpeed: .02 }; };
 const moveSpring = physical(spring.snappy);
-const turnSpring = physical(spring.morph);
 const kickSpring = physical(spring.morph);
 /** Rubber-band travel past an edge, the handle's inset from the frame, how far it gives inside that inset, and a key press at a limit. */
 const STRETCH = 9, MARGIN = 42, GIVE = 12, BUMP_PX = 150, INSET = 12;
@@ -124,12 +123,8 @@ export function ImageCompare({ before, after, position, defaultPosition = 50, on
     return () => observer.disconnect();
   }, [metrics]);
 
-  // A new orientation swings the divider a quarter turn about its pivot while the clip follows it.
-  useEffect(() => {
-    const target = vertical ? 90 : 0;
-    if (theta.get() === target) return;
-    if (reduced) theta.jump(target); else animate(theta, target, turnSpring);
-  }, [reduced, theta, vertical]);
+  // Fork (MOTION.md): a new orientation turns the divider at once instead of swinging it a quarter turn.
+  useEffect(() => { theta.jump(vertical ? 90 : 0); }, [theta, vertical]);
 
   // Positions that arrive from outside a drag (props, keys, a double-click) spring the divider there.
   useLayoutEffect(() => {
@@ -247,7 +242,6 @@ export function ImageCompare({ before, after, position, defaultPosition = 50, on
     commit(clamped);
   }
 
-  const capsule = dragging ? (vertical ? { width: 36, height: 56 } : { width: 56, height: 36 }) : { width: 40, height: 40 };
   return <div ref={rootRef} className={[styles.root, className].filter(Boolean).join(" ")} data-orientation={orientation} data-dragging={dragging || undefined} data-frame-keep="" style={{ aspectRatio }}
     onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} onLostPointerCapture={onPointerEnd} onMouseDown={event => event.preventDefault()} onDragStart={event => event.preventDefault()}
     // Pointer capture sends the double-click to the frame, so it checks where the presses began.
@@ -262,14 +256,15 @@ export function ImageCompare({ before, after, position, defaultPosition = 50, on
     <motion.div className={styles.pivot} style={{ x: pivotX, y: pivotY }}>
       <motion.span className={styles.rotor} style={{ rotate: theta }}><span className={styles.line} /></motion.span>
       <motion.span className={styles.handleSlot} style={{ x: handleX, y: handleY }}>
-        <motion.div ref={handleRef} data-handle="" data-quiet={quiet || undefined} className={styles.handle} role="slider" tabIndex={0} aria-label={label} aria-orientation={orientation}
+        {/* Fork (MOTION.md): the handle keeps its size while dragging (no capsule morph); the chevrons part in CSS. */}
+        <div ref={handleRef} data-handle="" data-quiet={quiet || undefined} className={styles.handle} role="slider" tabIndex={0} aria-label={label} aria-orientation={orientation}
           aria-valuemin={0} aria-valuemax={100} aria-valuenow={afterShare} aria-valuetext={`${afterShare}% after`}
-          initial={false} animate={capsule} transition={reduced ? { duration: 0 } : spring.morph} onKeyDown={onKeyDown} onBlur={() => setQuiet(false)}>
+          onKeyDown={onKeyDown} onBlur={() => setQuiet(false)}>
           <motion.span className={styles.chevrons} style={{ rotate: theta }} aria-hidden="true">
-            <motion.span className={styles.chevron} initial={false} animate={{ x: dragging ? -4 : 0 }} transition={reduced ? { duration: 0 } : spring.morph}><ChevronLeft size={16} strokeWidth={1.75} /></motion.span>
-            <motion.span className={styles.chevron} initial={false} animate={{ x: dragging ? 4 : 0 }} transition={reduced ? { duration: 0 } : spring.morph}><ChevronRight size={16} strokeWidth={1.75} /></motion.span>
+            <span className={styles.chevron}><ChevronLeft size={16} strokeWidth={1.75} /></span>
+            <span className={styles.chevron}><ChevronRight size={16} strokeWidth={1.75} /></span>
           </motion.span>
-        </motion.div>
+        </div>
       </motion.span>
     </motion.div>
   </div>;

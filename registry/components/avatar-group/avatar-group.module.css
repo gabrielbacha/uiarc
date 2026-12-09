@@ -1,7 +1,7 @@
 .group { --avatar-size: 36px; display: inline-flex; height: var(--avatar-size); align-items: center; padding-left: 6px; }
 .group.sm { --avatar-size: 28px; }
 .group.lg { --avatar-size: 48px; }
-/* Each slot is the avatar's visible width, so a slot that opens or closes moves the rest of the stack smoothly. */
+/* Each slot is the avatar's visible width. */
 .slot { position: relative; display: inline-flex; flex: 0 0 auto; height: var(--avatar-size); align-items: center; }
 /* One wrapper per person holds the overlap. Avatars never move on hover or focus; only the ring and name answer the pointer. */
 .lift { position: relative; display: inline-flex; margin-left: -6px; border-radius: var(--radius-pill); }

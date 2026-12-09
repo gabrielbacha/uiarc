@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { GripVertical } from "lucide-react";
-import { AnimatePresence, Reorder, motion, useDragControls, useMotionValue, useReducedMotion, type Variants } from "motion/react";
+import { Reorder, useDragControls, useMotionValue, useReducedMotion } from "motion/react";
 import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./reorderable-list.module.css";
 
@@ -10,11 +10,6 @@ export type ReorderableItem = { id: string; title: string; detail?: string };
 
 /** The drop settles on a spring close to `spring.snappy`: quick, with a hint of give. */
 const settle = { bounceStiffness: 520, bounceDamping: 40 };
-const roll: Variants = {
-  enter: (direction: number) => ({ opacity: 0, y: `${.5 * direction}em`, filter: `blur(${motionTokens.blur.subtle}px)` }),
-  center: { opacity: 1, y: 0, filter: "blur(0px)" },
-  exit: (direction: number) => ({ opacity: 0, y: `${-.5 * direction}em`, filter: `blur(${motionTokens.blur.subtle}px)`, transition: { duration: motionTokens.duration.instant, ease: [...motionTokens.ease.standard] } }),
-};
 
 export function ReorderableList({ items, onReorder, label = "Reorder items" }: { items: ReorderableItem[]; onReorder: (items: ReorderableItem[]) => void; label?: string }) {
   const [moved, setMoved] = useState<string | null>(null);
@@ -54,25 +49,16 @@ function Row({ item, index, count, onMove, lifted, handleRef }: { item: Reordera
     window.addEventListener("pointercancel", release);
     return () => { window.removeEventListener("pointerup", release); window.removeEventListener("pointercancel", release); };
   }, [pressed]);
-  const [previous, setPrevious] = useState(index);
-  const [direction, setDirection] = useState(1);
-  if (previous !== index) { setDirection(index > previous ? 1 : -1); setPrevious(index); }
   const raised = dragging || lifted || pressed;
   // Reduced motion: the row still follows the pointer, but lands in its slot at once instead of gliding there.
   const y = useMotionValue(0);
   return <Reorder.Item value={item} dragControls={controls} dragListener={false} dragMomentum={false} dragTransition={settle} data-lifted={raised || undefined}
     style={{ y }}
-    animate={{ scale: raised && !reduced ? 1.02 : 1 }}
     onDragStart={() => setDragging(true)} onDragEnd={() => { setDragging(false); if (reduced) y.jump(0); }}
-    transition={reduced ? { duration: 0 } : { ...motionTokens.spring.smooth, scale: motionTokens.spring.snappy }} className={styles.row}>
+    transition={reduced ? { duration: 0 } : motionTokens.spring.smooth} className={styles.row}>
     <button ref={handleRef} type="button" className={styles.handle} aria-label={`Reorder ${item.title}. Position ${index + 1} of ${count}. Use arrow keys.`} onPointerDown={event => { if (event.button === 0) setPressed(true); controls.start(event); }} onKeyDown={event => { if (event.key === "ArrowUp" || event.key === "ArrowDown") { event.preventDefault(); onMove(item.id, event.key === "ArrowUp" ? -1 : 1); } }}><GripVertical size={16} aria-hidden="true" /></button>
     <span className={styles.copy}><strong>{item.title}</strong>{item.detail && <small>{item.detail}</small>}</span>
-    <span className={styles.position}><span className={styles.srOnly}>{String(index + 1).padStart(2, "0")}</span>
-      {/* The number rolls in the direction the row travelled, so a new position reads as movement. Reduced motion keeps one node and swaps the text:
-          removing a keyed digit mid-drag re-measures the row and would throw it off the pointer. */}
-      <AnimatePresence mode="popLayout" initial={false} custom={direction}>
-        <motion.span key={reduced ? "static" : index} aria-hidden="true" className={styles.digits} custom={direction} variants={roll} initial={reduced ? false : "enter"} animate="center" exit={reduced ? undefined : "exit"} transition={{ duration: reduced ? 0 : motionTokens.duration.standard, ease: [...motionTokens.ease.enter] }}>{String(index + 1).padStart(2, "0")}</motion.span>
-      </AnimatePresence>
-    </span>
+    {/* Fork (MOTION.md): the position number changes at once instead of rolling, and the lifted row no longer scales; the drag, its settle spring and the shadow stay. */}
+    <span className={styles.position}><span className={styles.digits}>{String(index + 1).padStart(2, "0")}</span></span>
   </Reorder.Item>;
 }

@@ -27,11 +27,14 @@
 .stage:focus-visible { --focus-outline-width: 0px; }
 .stage:focus-visible .card[data-top], .stage:focus-visible .empty { outline: 2px solid var(--focus-outline, color-mix(in oklab, var(--accent-strong) 72%, transparent)); outline-offset: 3px; }
 
-.empty { position: absolute; top: 0; right: 0; left: 0; display: grid; height: var(--card-height); place-content: center; justify-items: center; gap: var(--space-3); padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-surface); background: var(--surface); text-align: center; }
+/* Fork (MOTION.md): the empty state fades in (opacity only); no rise or blur. */
+.empty { position: absolute; top: 0; right: 0; left: 0; display: grid; height: var(--card-height); place-content: center; justify-items: center; gap: var(--space-3); padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-surface); background: var(--surface); text-align: center; animation: card-stack-empty var(--duration-standard) var(--ease-out); }
+@keyframes card-stack-empty { from { opacity: 0; } }
 .emptyTitle { margin: 0; font-size: var(--text-base); font-weight: 500; }
 
 .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
-.control { display: inline-flex; min-height: var(--control-height-md); align-items: center; justify-content: center; gap: var(--space-2); padding: 0 var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); color: var(--foreground); font: inherit; font-size: var(--text-sm); font-weight: 500; line-height: var(--leading-body); white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard); }
+.control { display: inline-flex; min-height: var(--control-height-md); align-items: center; justify-content: center; gap: var(--space-2); padding: 0 var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); color: var(--foreground); font: inherit; font-size: var(--text-sm); font-weight: 500; line-height: var(--leading-body); white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), opacity var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out); }
+.control:not([aria-disabled]):active { scale: .97; }
 .control svg { flex: none; }
 /* The approving action follows the selected accent. */
 .control[data-tone="primary"] { border-color: var(--accent); background: var(--accent); color: var(--accent-foreground); }
@@ -60,4 +63,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .card::before, .control { transition: none; }
+  .control:not([aria-disabled]):active { scale: none; }
 }

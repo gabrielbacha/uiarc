@@ -10,17 +10,17 @@
 .swapStack { display: grid; min-width: 0; }
 .swapText { display: block; overflow: hidden; text-overflow: ellipsis; }
 .reserve { visibility: hidden; }
-.sizer { position: absolute; top: 0; left: 0; white-space: nowrap; visibility: hidden; pointer-events: none; }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .language { flex: none; color: var(--text-muted); font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: var(--text-xs); font-weight: 400; }
 .language::before { content: "·"; margin-right: var(--space-2); color: var(--border-strong); }
-/* The source area follows its content height on a spring. Before it measures, a collapsed block clips from CSS. */
+/* Fork (MOTION.md): a collapsed block clips to its line count in CSS and expands at once. */
 .viewport { --code-collapsed: calc(var(--code-lines, 0) * var(--text-sm) * 1.7 + var(--space-5) * 2); overflow: hidden; }
+.viewport[data-collapsed] { height: var(--code-collapsed); }
 .pre { position: relative; overflow: auto; margin: 0; padding: var(--space-5); color: var(--foreground); font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace; font-size: var(--text-sm); font-variant-ligatures: none; line-height: 1.7; tab-size: 2; white-space: pre; }
-/* Block so new source can rise in with a transform; inline code ignores transforms. */
 .code { display: block; }
 .expand { display: flex; width: 100%; min-height: 44px; align-items: center; justify-content: center; gap: var(--space-2); border: 0; border-top: 1px solid var(--border-subtle); padding: 0 var(--space-4); background: var(--surface-raised); color: var(--text-secondary); font: inherit; font-size: var(--text-sm); font-weight: 500; cursor: pointer; transition: color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard); }
-.chevron { display: grid; flex: none; place-items: center; color: var(--text-muted); }
+.chevron { display: grid; flex: none; place-items: center; color: var(--text-muted); transition: rotate var(--duration-standard) var(--ease-out); }
+.expand[aria-expanded="true"] .chevron { rotate: 180deg; }
 /* Each role has contrast in both themes; color supports, but never replaces, source text. */
 .comment { color: var(--text-muted); font-style: italic; }
 .string { color: oklch(46% .13 150); }
@@ -40,4 +40,4 @@
 :global(:root[data-theme="dark"]) .tag { color: oklch(79% .13 230); }
 @media (hover: hover) and (pointer: fine) { .expand:hover { background: var(--surface-muted); color: var(--foreground); } .expand:hover .chevron { color: var(--foreground); } }
 @media (max-width: 420px) { .header { padding-left: var(--space-3); } .header :global(button) { width: var(--control-height-sm); padding-inline: 0; } .header :global(button) > span:last-of-type { display: none; } .viewport { --code-collapsed: calc(var(--code-lines, 0) * var(--text-xs) * 1.7 + var(--space-4) * 2); } .pre { padding: var(--space-4); font-size: var(--text-xs); } }
-@media (prefers-reduced-motion: reduce) { .expand { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .expand, .chevron { transition: none; } }

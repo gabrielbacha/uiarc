@@ -2,8 +2,8 @@
 
 import { Children, isValidElement, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, Ref } from "react";
-import { AnimatePresence, animate, motion, motionValue, useMotionValue, useReducedMotion, useTransform } from "motion/react";
-import type { AnimationPlaybackControls, MotionValue, TargetAndTransition } from "motion/react";
+import { animate, motion, motionValue, useMotionValue, useReducedMotion, useTransform } from "motion/react";
+import type { AnimationPlaybackControls, MotionValue } from "motion/react";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./carousel.module.css";
@@ -11,8 +11,9 @@ import styles from "./carousel.module.css";
 /**
  * A row of slides people browse by dragging, flicking, a trackpad swipe, the arrow keys, or the controls below it. Use it for a short,
  * ordered set of peers such as products or case studies, where the neighbours stay in view as a hint that there is more.
- * The active slide sits in the center, its neighbours shrink and dim with distance, and the page indicator stretches into a pill that
- * travels with the slides frame by frame.
+ * The active slide sits in the center, its neighbours shrink and dim with distance, and the current page shows as a pill.
+ * Fork (MOTION.md): drag, flick and the settling spring stay; the play icon swaps at once (no blur) and the indicator pill moves with the
+ * selected slide instead of stretching frame by frame.
  */
 export interface CarouselProps {
   /** Names the carousel for assistive technology, for example "From the Harbour suites". */
@@ -40,8 +41,6 @@ type Drag = { pointer: number; startX: number; startY: number; origin: number; f
 const SLOP = 6;
 /** Release speed in px/s that always moves at least one slide. */
 const FLICK = 360;
-/** Width of a resting dot and of the active pill, in px. */
-const DOT = 6, PILL = 22;
 /** Scale and opacity of a slide one full step from the center. */
 const SCALE = .9, DIM = .5;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -52,11 +51,6 @@ const rubber = (overshoot: number, dimension: number) => overshoot * dimension *
 const unrubber = (distance: number, dimension: number) => distance * dimension / (.55 * Math.max(1, dimension - distance));
 const defaultSlideLabel = (index: number, count: number) => `${index + 1} of ${count}`;
 const subscribeNothing = () => () => {};
-
-const iconIn: TargetAndTransition = { opacity: 0, scale: .6, filter: `blur(${motionTokens.blur.subtle}px)` };
-const iconRest: TargetAndTransition = { opacity: 1, scale: 1, filter: "blur(0px)" };
-const iconOut: TargetAndTransition = { ...iconIn, transition: { duration: motionTokens.duration.fast, ease: [...motionTokens.ease.standard] } };
-const iconEnter = { ...motionTokens.spring.snappy, opacity: { duration: motionTokens.duration.fast, ease: [...motionTokens.ease.enter] }, filter: { duration: motionTokens.duration.fast, ease: [...motionTokens.ease.enter] } } as const;
 
 function velocityOf(samples: [number, number][], now: number) {
   const recent = samples.filter(([time]) => now - time <= 90);
@@ -306,14 +300,12 @@ export function Carousel({ label, children, index: controlledIndex, defaultIndex
     </div>
     {count > 1 && <div className={styles.controls}>
       {canRotate && <button ref={playRef} type="button" className={styles.control} aria-label={playing ? "Pause slide rotation" : "Start slide rotation"} onClick={toggleRotation}>
-        <span className={styles.iconSlot}><AnimatePresence initial={false}>
-          <motion.span key={playing ? "pause" : "play"} className={styles.icon} initial={reduced ? { opacity: 0 } : iconIn} animate={iconRest} exit={reduced ? { opacity: 0, transition: { duration: motionTokens.duration.instant } } : iconOut} transition={reduced ? { duration: motionTokens.duration.instant } : iconEnter}>
-            {playing ? <Pause size={15} strokeWidth={1.75} fill="currentColor" aria-hidden="true" /> : <Play size={15} strokeWidth={1.75} fill="currentColor" aria-hidden="true" />}
-          </motion.span>
-        </AnimatePresence></span>
+        <span className={styles.iconSlot}><span className={styles.icon}>
+          {playing ? <Pause size={15} strokeWidth={1.75} fill="currentColor" aria-hidden="true" /> : <Play size={15} strokeWidth={1.75} fill="currentColor" aria-hidden="true" />}
+        </span></span>
       </button>}
       <div className={styles.tabs} role="tablist" aria-label="Choose a slide">
-        {slides.map((_, i) => <Dot key={i} index={i} last={last} progress={progress} drain={drains[i]!} selected={i === index} label={slideLabel(i, count)} controls={`${id}-slide-${i}`}
+        {slides.map((_, i) => <Dot key={i} drain={drains[i]!} selected={i === index} label={slideLabel(i, count)} controls={`${id}-slide-${i}`}
           tabRef={node => { tabRefs.current[i] = node; }} onSelect={() => select(i)} />)}
       </div>
       <div className={styles.arrows}>
@@ -332,15 +324,13 @@ function Slide({ id, index, progress, active, label, children }: { id: string; i
   return <motion.div id={id} className={styles.slide} role="tabpanel" aria-roledescription="slide" aria-label={label} inert={!active} style={{ scale, opacity }}>{children}</motion.div>;
 }
 
-/** Each indicator grows toward a pill as the track nears its slide, so the pill hands over continuously instead of hopping. */
-function Dot({ index, last, progress, drain, selected, label, controls, tabRef, onSelect }: { index: number; last: number; progress: MotionValue<number>; drain: MotionValue<number>; selected: boolean; label: string; controls: string; tabRef: Ref<HTMLButtonElement>; onSelect: () => void }) {
-  const emphasis = useTransform(progress, value => Math.max(0, 1 - Math.abs(clamp(value, 0, last) - index)));
-  const width = useTransform(emphasis, value => DOT + (PILL - DOT) * value);
+/** The selected indicator is a pill (CSS); the drain shows rotation progress with a transform. */
+function Dot({ drain, selected, label, controls, tabRef, onSelect }: { drain: MotionValue<number>; selected: boolean; label: string; controls: string; tabRef: Ref<HTMLButtonElement>; onSelect: () => void }) {
   return <button ref={tabRef} type="button" role="tab" className={styles.tab} aria-selected={selected} aria-controls={controls} aria-label={label} tabIndex={selected ? 0 : -1} onClick={onSelect}>
-    <motion.span className={styles.dot} style={{ width }} aria-hidden="true">
-      <motion.span className={styles.dotFill} style={{ opacity: emphasis }} />
+    <span className={styles.dot} aria-hidden="true">
+      <span className={styles.dotFill} />
       <motion.span className={styles.dotDrain} style={{ scaleX: drain }} />
-    </motion.span>
+    </span>
   </button>;
 }
 

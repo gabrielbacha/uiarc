@@ -1,11 +1,8 @@
 "use client";
 
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { ClipboardEvent as ReactClipboardEvent, DragEvent as ReactDragEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject } from "react";
-import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
-import type { Transition } from "motion/react";
+import type { ClipboardEvent as ReactClipboardEvent, DragEvent as ReactDragEvent, KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ArrowDown, ArrowUp, FileText, Paperclip, RotateCw, SmilePlus, X } from "lucide-react";
-import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./chat-thread.module.css";
 
 export interface ChatParticipant {
@@ -80,7 +77,7 @@ export interface ChatThreadLabels extends ChatComposerLabels {
   yesterday?: string;
   /** Screen reader announcement of who is typing. */
   typing?: (names: string[]) => string;
-  /** The pill when new messages land out of view. The count inside it rolls. */
+  /** The pill when new messages land out of view. */
   newMessages?: (count: number) => string;
   jumpToLatest?: string;
   /** Name shown for a message whose author is not in `participants`. */
@@ -144,7 +141,7 @@ export interface ChatThreadProps {
   defaultMessages?: ChatMessage[];
   /** Participant ids currently typing. */
   typing?: string[];
-  /** The last message each participant has read, by participant id. Their avatar sits under that message and glides as it moves. */
+  /** The last message each participant has read, by participant id. Their avatar sits under that message. */
   readBy?: Record<string, string>;
   /** Called with the composer's text and files. Uncontrolled threads also append the message themselves. */
   onSend?: (draft: ChatDraft) => void | Promise<void>;
@@ -172,14 +169,6 @@ type Row =
   | { type: "day"; key: string; label: string }
   | { type: "message"; key: string; message: ChatMessage; author: ChatParticipant; mine: boolean; first: boolean; last: boolean; index: number };
 
-const { spring, duration, ease, blur } = motionTokens;
-const enter = [...ease.enter] as [number, number, number, number];
-const standard = [...ease.standard] as [number, number, number, number];
-const physical = (visualDuration: number, bounce: number): Transition => {
-  const root = 2 * Math.PI / (visualDuration * 1.2);
-  return { type: "spring", stiffness: root * root, damping: 2 * (1 - bounce) * root, mass: 1 };
-};
-const SETTLE = physical(.44, 0), GROW = physical(spring.smooth.visualDuration, 0), POP = physical(.3, 0), ARRIVE = physical(.46, 0);
 const DEFAULT_REACTIONS = ["👍", "❤️", "😂", "🎉", "👀", "🙏"];
 const STICK_DISTANCE = 48, FAR_DISTANCE = 180;
 
@@ -201,12 +190,6 @@ function dayLabel(date: Date, locale: string, words: { today: string; yesterday:
   return date.toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric", year: date.getFullYear() === today.getFullYear() ? undefined : "numeric" });
 }
 
-/** Puts `node` where `value` appears in a translated sentence, so a rolling count sits wherever the language puts the number. */
-function withCount(text: string, value: number, node: ReactNode) {
-  const digits = String(value), at = text.indexOf(digits);
-  return at < 0 ? text : <>{text.slice(0, at)}{node}{text.slice(at + digits.length)}</>;
-}
-
 export function formatBytes(bytes = 0) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 ** 2) return `${Math.round(bytes / 1024)} KB`;
@@ -226,43 +209,9 @@ function Avatar({ person, size }: { person: ChatParticipant; size: number }) {
   </span>;
 }
 
-/** A count that rolls up or down when it changes. */
-function Count({ value, reduced }: { value: number; reduced: boolean }) {
-  const [last, setLast] = useState({ value, direction: 1 });
-  if (last.value !== value) setLast({ value, direction: value > last.value ? 1 : -1 });
-  const direction = last.value !== value ? (value > last.value ? 1 : -1) : last.direction;
-  return <span className={styles.countRoll}>
-    <AnimatePresence initial={false} mode="popLayout" custom={direction}>
-      <motion.span key={value} custom={direction}
-        variants={{ in: (dir: number) => ({ opacity: 0, y: reduced ? 0 : dir * 8 }), rest: { opacity: 1, y: 0 }, out: (dir: number) => ({ opacity: 0, y: reduced ? 0 : dir * -8 }) }}
-        initial="in" animate="rest" exit="out" transition={reduced ? { duration: duration.fast } : spring.snappy}>{value}</motion.span>
-    </AnimatePresence>
-  </span>;
-}
-
 /** Three dots that breathe in sequence. Reduced motion shows them still. */
 function TypingDots() {
   return <span className={styles.dots} aria-hidden="true"><i /><i /><i /></span>;
-}
-
-function useAutoHeight(mirror: RefObject<HTMLElement | null>, maxHeight: number, reduced: boolean) {
-  const height = useMotionValue<number | "auto">("auto");
-  const measured = useRef(false);
-  useLayoutEffect(() => {
-    const node = mirror.current;
-    if (!node) return;
-    const fit = () => {
-      const target = Math.min(maxHeight, node.offsetHeight);
-      if (!measured.current || reduced) { height.jump(target); measured.current = true; return; }
-      animate(height, target, GROW);
-    };
-    fit();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(fit);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [height, maxHeight, mirror, reduced]);
-  return height;
 }
 
 type Pending = { id: string; file: File; url?: string };
@@ -280,18 +229,15 @@ export interface ChatComposerProps {
 
 export interface ChatComposerHandle { focus: () => void }
 
-/** The message box on its own: autosizing text, attachments by button, paste, or drop, and a send button that morphs when there is something to send. */
+/** The message box on its own: autosizing text, attachments by button, paste, or drop, and a send button that fills in when there is something to send.
+ *  Fork (MOTION.md): the field grows with its text in CSS (no height spring), the tray and its files appear at once, and the send arrow no longer flies out. */
 export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(function ChatComposer({ onSend, placeholder = "Message", allowAttachments = true, accept, disabled, labels, className }, ref) {
   const t = withDefaults(COMPOSER_LABELS, labels);
-  const reduced = !!useReducedMotion();
   const [text, setText] = useState("");
   const [files, setFiles] = useState<Pending[]>([]);
   const [dragging, setDragging] = useState(false);
-  const [sent, setSent] = useState(0);
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const pickerRef = useRef<HTMLInputElement>(null);
-  const mirrorRef = useRef<HTMLDivElement>(null);
-  const height = useAutoHeight(mirrorRef, 6 * 22 + 18, reduced);
   const ready = !disabled && (text.trim().length > 0 || files.length > 0);
   const counter = useRef(0);
 
@@ -317,7 +263,6 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
     files.forEach(entry => entry.url && URL.revokeObjectURL(entry.url));
     setFiles([]);
     setText("");
-    setSent(count => count + 1);
     areaRef.current?.focus();
   };
 
@@ -339,49 +284,34 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
     add(event.dataTransfer.files);
   };
 
-  const tray = reduced ? { opacity: 0 } : { opacity: 0, scale: .9, filter: `blur(${blur.subtle}px)` };
-
   return <div className={[styles.composer, className].filter(Boolean).join(" ")} data-dragging={dragging || undefined}
     onDragOver={event => { if (allowAttachments && event.dataTransfer.types.includes("Files")) { event.preventDefault(); setDragging(true); } }}
     onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragging(false); }}
     onDrop={onDrop}>
-    <AnimatePresence initial={false}>
-      {files.length > 0 && <motion.div key="tray" className={styles.trayClip}
-        initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-        transition={reduced ? { duration: 0 } : { height: GROW, opacity: { duration: duration.fast } }}>
+    {files.length > 0 && <div className={styles.trayClip}>
         <ul className={styles.tray} aria-label={t.attachments}>
-          <AnimatePresence initial={false} mode="popLayout">
-            {files.map(entry => <motion.li key={entry.id} className={styles.pending} layout={!reduced}
-              initial={tray} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} exit={{ ...tray, transition: { duration: duration.exit, ease: standard } }} transition={POP}>
+            {files.map(entry => <li key={entry.id} className={styles.pending}>
               {entry.url
                 // eslint-disable-next-line @next/next/no-img-element -- local object URL preview
                 ? <img className={styles.pendingImage} src={entry.url} alt="" />
                 : <span className={styles.pendingFile}><FileText size={16} strokeWidth={1.75} aria-hidden="true" /><span className={styles.pendingName}>{entry.file.name}</span><span className={styles.pendingSize}>{formatBytes(entry.file.size)}</span></span>}
               <button type="button" className={styles.remove} aria-label={t.removeFile(entry.file.name)} onClick={() => remove(entry.id)}><X size={12} strokeWidth={2.25} /></button>
-            </motion.li>)}
-          </AnimatePresence>
+            </li>)}
         </ul>
-      </motion.div>}
-    </AnimatePresence>
+      </div>}
     <div className={styles.inputRow}>
       {allowAttachments && <>
         <button type="button" className={styles.attach} aria-label={t.attach} disabled={disabled} onClick={() => pickerRef.current?.click()}><Paperclip size={18} strokeWidth={1.75} /></button>
         <input ref={pickerRef} type="file" multiple accept={accept} hidden onChange={event => { add(event.target.files); event.target.value = ""; }} />
       </>}
       <div className={styles.box}>
-      <motion.div className={styles.field} style={{ height }}>
-        <div ref={mirrorRef} className={styles.mirror} aria-hidden="true">{text}{"\u200b"}</div>
+      <div className={styles.field}>
+        <div className={styles.mirror} aria-hidden="true">{text}{"\u200b"}</div>
         <textarea ref={areaRef} className={styles.textarea} value={text} rows={1} placeholder={placeholder} disabled={disabled} aria-label={placeholder}
           onChange={event => setText(event.target.value)} onKeyDown={onKeyDown} onPaste={onPaste} />
-      </motion.div>
+      </div>
       <button type="button" className={styles.send} data-ready={ready || undefined} aria-label={t.send} aria-disabled={!ready} onClick={send}>
-        <AnimatePresence initial={false} mode="popLayout">
-          <motion.span key={sent} className={styles.sendIcon}
-            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? { opacity: 0 } : { opacity: 0, y: -18, transition: { duration: duration.fast, ease: standard } }}
-            transition={reduced ? { duration: duration.fast } : spring.snappy}>
-            <ArrowUp size={16} strokeWidth={2.25} />
-          </motion.span>
-        </AnimatePresence>
+        <span className={styles.sendIcon}><ArrowUp size={16} strokeWidth={2.25} /></span>
       </button>
       </div>
     </div>
@@ -389,8 +319,10 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
 });
 
 /**
- * A chat or support thread: grouped messages with day separators, reactions, read receipts that glide to the latest read message,
+ * A chat or support thread: grouped messages with day separators, reactions, read receipts under the latest read message,
  * a typing indicator, and a composer. The list stays pinned to the newest message and offers a pill when new messages land out of view.
+ * Fork (MOTION.md): a new message only fades in (no rise, scale, blur or height presence); the thread jumps to the newest message
+ * instead of springing up; receipts, reactions and counts change at once; the picker and the pill fade in from .98 in CSS.
  */
 export const ChatThread = forwardRef<ChatThreadHandle, ChatThreadProps>(function ChatThread({
   participants, currentUserId, messages: messagesProp, defaultMessages, typing = [], readBy, onSend, onReact, onRetry,
@@ -398,7 +330,6 @@ export const ChatThread = forwardRef<ChatThreadHandle, ChatThreadProps>(function
   groupWindow = 5 * 60_000, locale = "en-US", label = "Conversation", labels, className,
 }, ref) {
   const t = useMemo(() => withDefaults({ ...THREAD_LABELS, today: relativeDay(locale, 0), yesterday: relativeDay(locale, -1) }, labels), [labels, locale]);
-  const reduced = !!useReducedMotion();
   const hydrated = useHydrated();
   const uid = useId();
   const [inner, setInner] = useState<ChatMessage[]>(defaultMessages ?? []);
@@ -446,14 +377,10 @@ export const ChatThread = forwardRef<ChatThreadHandle, ChatThreadProps>(function
   const time = useMemo(() => new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }), [locale]);
 
   /* Pinning. While the reader is at the bottom, every growth of the content keeps the newest message in view:
-     the scroll jumps to the end before paint and the content springs up from where it was, so nothing snaps. */
+     the scroll jumps to the end before paint. */
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const y = useMotionValue(0);
   const stick = useRef(true);
-  const lastHeight = useRef(0);
-  const reducedRef = useRef(reduced);
-  useEffect(() => { reducedRef.current = reduced; }, [reduced]);
   const [atBottom, setAtBottom] = useState(true);
   const [far, setFar] = useState(false);
   const [seen, setSeen] = useState(() => messages.length);
@@ -461,24 +388,15 @@ export const ChatThread = forwardRef<ChatThreadHandle, ChatThreadProps>(function
   useLayoutEffect(() => {
     const scroller = scrollRef.current, content = contentRef.current;
     if (!scroller || !content) return;
-    lastHeight.current = content.offsetHeight;
     scroller.scrollTop = scroller.scrollHeight;
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      const height = content.offsetHeight, delta = height - lastHeight.current;
-      lastHeight.current = height;
-      if (!stick.current) return;
-      scroller.scrollTop = scroller.scrollHeight;
-      if (delta > 0 && delta < scroller.clientHeight && !reducedRef.current) {
-        y.jump(y.get() + delta);
-        animate(y, 0, SETTLE);
-      }
-    });
+    const observer = new ResizeObserver(() => { if (stick.current) scroller.scrollTop = scroller.scrollHeight; });
     observer.observe(content);
     return () => observer.disconnect();
-  }, [y]);
+  }, []);
 
-  // Your own message always brings the thread back to the bottom.
+  // Your own message always brings the thread back to the bottom. Messages that were there on mount do not fade in.
+  const [initialIds] = useState(() => new Set(messages.map(message => message.id)));
   const known = useRef(new Set(messages.map(message => message.id)));
   useLayoutEffect(() => {
     const fresh = messages.filter(message => !known.current.has(message.id));
@@ -500,7 +418,8 @@ export const ChatThread = forwardRef<ChatThreadHandle, ChatThreadProps>(function
     const scroller = scrollRef.current;
     if (!scroller) return;
     stick.current = true;
-    scroller.scrollTo({ top: scroller.scrollHeight, behavior: smooth && !reducedRef.current ? "smooth" : "auto" });
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    scroller.scrollTo({ top: scroller.scrollHeight, behavior: smooth && !reduced ? "smooth" : "auto" });
   }, []);
 
   useImperativeHandle(ref, () => ({ scrollToBottom, focusComposer: () => composerRef.current?.focus() }), [scrollToBottom]);
@@ -542,15 +461,12 @@ export const ChatThread = forwardRef<ChatThreadHandle, ChatThreadProps>(function
   const typers = typing.map(id => people.get(id)).filter((entry): entry is ChatParticipant => !!entry && entry.id !== currentUserId);
   const typingLabel = typers.length ? t.typing(typers.map(entry => entry.name)) : "";
 
-  const arrive = (mine: boolean) => reduced ? { opacity: 0 } : { opacity: 0, scale: .92, y: 14, x: mine ? 8 : -8, filter: `blur(${blur.subtle}px)` };
-
   return <div className={[styles.root, className].filter(Boolean).join(" ")}>
     <div className={styles.viewport}>
       <div ref={scrollRef} className={styles.scroller} onScroll={onScroll} data-chat-scroller="">
         <div className={styles.track}>
-          <motion.div ref={contentRef} className={styles.content} style={{ y }}>
+          <div ref={contentRef} className={styles.content}>
             <ol className={styles.list} role="log" aria-label={label} aria-live="polite" aria-relevant="additions">
-              <AnimatePresence initial={false}>
                 {rows.map(row => {
                   if (row.type === "day") return <li key={row.key} className={styles.day}><span suppressHydrationWarning>{row.label}</span></li>;
                   const { message, author, mine, first, last, index } = row;
@@ -560,10 +476,7 @@ export const ChatThread = forwardRef<ChatThreadHandle, ChatThreadProps>(function
                   const status = message.status === "failed" ? "failed" : message.status === "sending" ? "sending" : readIndex >= index ? "read" : message.status ?? "sent";
                   const images = message.attachments?.filter(entry => entry.kind === "image" && entry.url) ?? [];
                   const files = message.attachments?.filter(entry => entry.kind !== "image" || !entry.url) ?? [];
-                  return <motion.li key={row.key} className={styles.row} data-mine={mine || undefined} data-first={first || undefined} data-last={last || undefined} data-failed={message.status === "failed" || undefined}
-                    initial={arrive(mine)} animate={{ opacity: 1, scale: 1, y: 0, x: 0, filter: "blur(0px)" }} exit={{ opacity: 0, transition: { duration: duration.exit } }}
-                    transition={reduced ? { duration: duration.fast } : { ...ARRIVE, opacity: { duration: duration.standard, ease: enter }, filter: { duration: duration.standard, ease: enter } }}
-                    style={{ transformOrigin: mine ? "100% 100%" : "0 100%" }}>
+                  return <li key={row.key} className={styles.row} data-mine={mine || undefined} data-first={first || undefined} data-last={last || undefined} data-failed={message.status === "failed" || undefined} data-new={!initialIds.has(message.id) || undefined}>
                     {!mine && <div className={styles.gutter} />}
                     <div className={styles.stack}>
                       {first && <p className={styles.meta}>
@@ -587,69 +500,51 @@ export const ChatThread = forwardRef<ChatThreadHandle, ChatThreadProps>(function
                           </a>)}
                           {message.text && <div className={styles.bubble} title={hydrated ? date.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) : undefined}>{message.text}</div>}
                         </div>
-                        <ReactionPicker open={picker === message.id} mine={mine} reactions={reactions} reduced={reduced} labels={t} id={`${uid}-picker-${message.id}`}
+                        <ReactionPicker open={picker === message.id} mine={mine} reactions={reactions} labels={t} id={`${uid}-picker-${message.id}`}
                           onToggle={() => setPicker(current => current === message.id ? null : message.id)} onClose={() => setPicker(null)} onPick={emoji => react(message.id, emoji)} />
                       </div>
-                      <AnimatePresence initial={false}>
-                        {!!message.reactions?.length && <motion.div key="reactions" className={styles.reactionClip}
-                          initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={reduced ? { duration: 0 } : { height: GROW, opacity: { duration: duration.fast } }}>
+                      {!!message.reactions?.length && <div className={styles.reactionClip}>
                           <ul className={styles.reactions} aria-label={t.reactions}>
-                            <AnimatePresence initial={false} mode="popLayout">
-                              {message.reactions.map(reaction => <motion.li key={reaction.emoji} layout={!reduced}
-                                initial={reduced ? { opacity: 0 } : { opacity: 0, scale: .6 }} animate={{ opacity: 1, scale: 1 }} exit={reduced ? { opacity: 0 } : { opacity: 0, scale: .6 }} transition={POP}>
+                              {message.reactions.map(reaction => <li key={reaction.emoji}>
                                 <button type="button" className={styles.reaction} aria-pressed={!!reaction.mine} aria-label={t.reactionCount(reaction.emoji, reaction.count, !!reaction.mine)} onClick={() => react(message.id, reaction.emoji)}>
-                                  <span aria-hidden="true">{reaction.emoji}</span><Count value={reaction.count} reduced={reduced} />
+                                  <span aria-hidden="true">{reaction.emoji}</span><span className={styles.countRoll}>{reaction.count}</span>
                                 </button>
-                              </motion.li>)}
-                            </AnimatePresence>
+                              </li>)}
                           </ul>
-                        </motion.div>}
-                      </AnimatePresence>
+                        </div>}
                       {(showStatus || seenBy.length > 0) && <div className={styles.receipts}>
                         {showStatus && <span className={styles.status} data-status={status}>
                           {status === "failed" ? <>{t.failed}{onRetry && <button type="button" className={styles.retry} onClick={() => onRetry(message.id)}><RotateCw size={12} strokeWidth={2} aria-hidden="true" />{t.retry}</button>}</>
                             : t[status]}
                         </span>}
                         {seenBy.length > 0 && <span className={styles.readers} aria-label={t.readBy(seenBy.map(entry => entry.name))}>
-                          {seenBy.map(entry => <motion.span key={entry.id} layoutId={reduced ? undefined : `${uid}-receipt-${entry.id}`} className={styles.reader} transition={SETTLE}>
+                          {seenBy.map(entry => <span key={entry.id} className={styles.reader}>
                             <Avatar person={entry} size={16} />
-                          </motion.span>)}
+                          </span>)}
                         </span>}
                       </div>}
                     </div>
-                  </motion.li>;
+                  </li>;
                 })}
-                {typers.length > 0 && <motion.li key="typing" className={styles.row} data-first data-last aria-hidden="true"
-                  initial={reduced ? { opacity: 0 } : { opacity: 0, scale: .9, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={reduced ? { opacity: 0 } : { opacity: 0, scale: .9, transition: { duration: duration.exit, ease: standard } }}
-                  transition={reduced ? { duration: duration.fast } : spring.snappy} style={{ transformOrigin: "0 100%" }}>
+                {typers.length > 0 && <li key="typing" className={styles.row} data-first data-last data-new aria-hidden="true">
                   <div className={styles.gutter} />
                   <div className={styles.stack}><div className={styles.line}><span className={styles.face}><Avatar person={typers[0]!} size={28} /></span><div className={`${styles.bubble} ${styles.typing}`}><TypingDots /></div></div></div>
-                </motion.li>}
-              </AnimatePresence>
+                </li>}
             </ol>
-          </motion.div>
+          </div>
         </div>
       </div>
       <span className={styles.srOnly} role="status">{typingLabel}</span>
-      <AnimatePresence>
-        {pill && <motion.button key="pill" type="button" className={styles.pill} onClick={() => scrollToBottom()} layout={!reduced} style={{ borderRadius: 16 }}
-          initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12, scale: .94 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={reduced ? { opacity: 0 } : { opacity: 0, y: 12, scale: .94, transition: { duration: duration.exit, ease: standard } }}
-          transition={reduced ? { duration: duration.fast } : { ...spring.morph, opacity: { duration: duration.fast } }}>
-          {/* Icon and label hold their own size while the pill's width morphs, so the text never stretches. */}
-          <motion.span className={styles.pillIcon} layout={reduced ? false : "position"} transition={spring.morph}><ArrowDown size={14} strokeWidth={2} aria-hidden="true" /></motion.span>
-          <AnimatePresence initial={false} mode="popLayout">
-            <motion.span key={unread > 0 ? "new" : "latest"} layout={reduced ? false : "position"} initial={{ opacity: 0, filter: `blur(${blur.subtle}px)` }} animate={{ opacity: 1, filter: "blur(0px)" }} exit={{ opacity: 0, filter: `blur(${blur.subtle}px)` }} transition={{ duration: duration.fast }}>
-              {unread > 0 ? withCount(t.newMessages(unread), unread, <Count value={unread} reduced={reduced} />) : t.jumpToLatest}
-            </motion.span>
-          </AnimatePresence>
-        </motion.button>}
-      </AnimatePresence>
+      {pill && <button type="button" className={styles.pill} onClick={() => scrollToBottom()}>
+          <span className={styles.pillIcon}><ArrowDown size={14} strokeWidth={2} aria-hidden="true" /></span>
+          <span>{unread > 0 ? t.newMessages(unread) : t.jumpToLatest}</span>
+        </button>}
     </div>
     {composer && <ChatComposer ref={composerRef} onSend={send} placeholder={placeholder} allowAttachments={allowAttachments} accept={accept} labels={t} />}
   </div>;
 });
 
-function ReactionPicker({ open, mine, reactions, reduced, labels, id, onToggle, onClose, onPick }: { open: boolean; mine: boolean; reactions: string[]; reduced: boolean; labels: Pick<Required<ChatThreadLabels>, "addReaction" | "reactions" | "reactWith">; id: string; onToggle: () => void; onClose: () => void; onPick: (emoji: string) => void }) {
+function ReactionPicker({ open, mine, reactions, labels, id, onToggle, onClose, onPick }: { open: boolean; mine: boolean; reactions: string[]; labels: Pick<Required<ChatThreadLabels>, "addReaction" | "reactions" | "reactWith">; id: string; onToggle: () => void; onClose: () => void; onPick: (emoji: string) => void }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [active, setActive] = useState(0);
@@ -685,15 +580,10 @@ function ReactionPicker({ open, mine, reactions, reduced, labels, id, onToggle, 
     <button ref={triggerRef} type="button" className={styles.reactButton} aria-label={labels.addReaction} aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle}>
       <SmilePlus size={16} strokeWidth={1.75} />
     </button>
-    <AnimatePresence>
-      {open && <motion.div id={id} role="group" aria-label={labels.reactions} className={styles.picker} data-mine={mine || undefined} onKeyDown={onKeyDown}
-        initial={reduced ? { opacity: 0 } : { opacity: 0, scale: .85, y: below ? -6 : 6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={reduced ? { opacity: 0 } : { opacity: 0, scale: .9, y: below ? -4 : 4, transition: { duration: duration.exit, ease: standard } }}
-        transition={reduced ? { duration: duration.fast } : POP}>
-        {reactions.map((emoji, index) => <motion.button key={emoji} type="button" className={styles.emoji} aria-label={labels.reactWith(emoji)} data-emoji-index={index} tabIndex={index === active ? 0 : -1}
-          initial={reduced ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ ...POP, delay: reduced ? 0 : index * .025 }}
-          onFocus={() => setActive(index)} onClick={() => onPick(emoji)}>{emoji}</motion.button>)}
-      </motion.div>}
-    </AnimatePresence>
+    {open && <div id={id} role="group" aria-label={labels.reactions} className={styles.picker} data-mine={mine || undefined} onKeyDown={onKeyDown}>
+        {reactions.map((emoji, index) => <button key={emoji} type="button" className={styles.emoji} aria-label={labels.reactWith(emoji)} data-emoji-index={index} tabIndex={index === active ? 0 : -1}
+          onFocus={() => setActive(index)} onClick={() => onPick(emoji)}>{emoji}</button>)}
+      </div>}
   </div>;
 }
 
