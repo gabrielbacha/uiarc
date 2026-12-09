@@ -1,7 +1,7 @@
 .root { position: relative; display: inline-block; font-variant-numeric: tabular-nums; line-height: 1.15; white-space: nowrap; vertical-align: bottom; }
 .reels { display: inline-flex; height: 1.15em; align-items: flex-start; }
 
-/* Each slot holds one character. Its width follows the character on a spring, so the word never resizes in one frame. */
+/* Each slot holds one character and sizes to it. */
 .slot { position: relative; display: inline-block; height: 1.15em; flex: none; overflow: visible; }
 .sizer { display: inline-block; visibility: hidden; white-space: pre; pointer-events: none; }
 

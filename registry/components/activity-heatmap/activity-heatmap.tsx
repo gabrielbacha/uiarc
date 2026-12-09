@@ -1,10 +1,7 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, FocusEvent, KeyboardEvent, PointerEvent, ReactNode } from "react";
-import { AnimatePresence, animate, motion, useInView, useMotionValue, useReducedMotion } from "motion/react";
-import type { Variants } from "motion/react";
-import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./activity-heatmap.module.css";
 
 export interface ActivityDay {
@@ -16,8 +13,8 @@ export interface ActivityDay {
 /**
  * A contribution style calendar: one square per day, weeks as columns, with four accent tints for how busy a day was.
  * Use it when rhythm, streaks, and quiet weeks matter more than exact comparisons; use a bar chart when the exact
- * comparison is the point. Cells wave in once on view, a tooltip glides between cells on hover or keyboard focus, and a
- * new range recolors the grid in a sweep instead of redrawing it. Arrow keys move by day and week, Enter selects.
+ * comparison is the point. A tooltip follows hover or keyboard focus. Arrow keys move by day and week, Enter selects.
+ * Fork (MOTION.md): no wave-in on view, no recolor sweep, no rolling total, no tooltip glide, width spring or text blur.
  */
 export interface ActivityHeatmapProps {
   /** One entry per day, oldest first. Days missing inside the range count as zero. */
@@ -48,15 +45,9 @@ type Model = {
   perLevel: number[];
 };
 type Tip = { key: string; primary: string; secondary: string; value: number; anchor: HTMLElement };
-/** How the tooltip text changes: rolls up or down with the count, crossfades on a tie, or appears at once when the bubble opens. */
-type Change = 1 | -1 | 0 | "instant";
 
 const DAY = 86_400_000;
 const LEVELS = [0, 1, 2, 3, 4] as const;
-const enter = [...motionTokens.ease.enter] as [number, number, number, number];
-const standard = [...motionTokens.ease.standard] as [number, number, number, number];
-/** Total wave travel in ms, kept under the system's stagger budget however many weeks the range spans. */
-const WAVE = 420;
 const toUtc = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 const toIso = (time: number) => new Date(time).toISOString().slice(0, 10);
 
@@ -86,86 +77,15 @@ function buildModel(days: ActivityDay[], weekStartsOn: 0 | 1, thresholds: [numbe
 
 const CONTRIBUTIONS = { one: "contribution", other: "contributions" };
 const noun = (count: number, unit: { one: string; other: string }) => count === 1 ? unit.one : unit.other;
-const noopSubscribe = () => () => {};
-/** Reduced motion only after hydration, so the server and the first client render agree. */
-function useReducedMotionSafe() {
-  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
-  const reduced = useReducedMotion();
-  return hydrated && !!reduced;
-}
-
-const tipText = (reduced: boolean): Variants => ({
-  from: (change: Change) => change === "instant" ? { opacity: 1, y: "0em", filter: "blur(0px)" } : reduced ? { opacity: 0 } : { opacity: 0, y: `${.3 * (change || 1)}em`, filter: `blur(${change ? motionTokens.blur.soft : motionTokens.blur.subtle}px)` },
-  to: { opacity: 1, y: "0em", filter: "blur(0px)" },
-  gone: (change: Change) => change === "instant" || reduced ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: `${-.3 * (change || 1)}em`, filter: `blur(${motionTokens.blur.subtle}px)`, transition: { duration: motionTokens.duration.instant, ease: standard } },
-});
-
-/** A total that rolls digit by digit in the direction it moved. Places keep their identity, so only changed digits turn,
- *  and when the number gains or loses a digit the width follows on a spring instead of shifting the sentence in one frame. */
-function RollingNumber({ value, locale, reduced }: { value: number; locale: string; reduced: boolean }) {
-  const [state, setState] = useState({ value, direction: 1 });
-  if (state.value !== value) setState({ value, direction: value > state.value ? 1 : -1 });
-  const inner = useRef<HTMLSpanElement>(null);
-  const width = useMotionValue<number | "auto">("auto");
-  const armedUntil = useRef(0), lastValue = useRef(value);
-  useLayoutEffect(() => {
-    if (lastValue.current === value) return;
-    lastValue.current = value;
-    armedUntil.current = performance.now() + 600;
-  }, [value]);
-  useEffect(() => {
-    const node = inner.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      const next = node.getBoundingClientRect().width;
-      if (reduced || width.get() === "auto" || performance.now() > armedUntil.current) width.jump(next);
-      else animate(width, next, motionTokens.spring.morph);
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [reduced, width]);
-  const chars = [...new Intl.NumberFormat(locale).format(value)];
-  const variants: Variants = {
-    from: (direction: number) => reduced ? { opacity: 0 } : { opacity: 0, y: `${.3 * direction}em`, filter: `blur(${motionTokens.blur.soft}px)` },
-    to: { opacity: 1, y: "0em", filter: "blur(0px)" },
-    gone: (direction: number) => reduced ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: `${-.3 * direction}em`, filter: `blur(${motionTokens.blur.subtle}px)`, transition: { duration: motionTokens.duration.instant, ease: standard } },
-  };
-  return <motion.span className={styles.rollingFrame} style={{ width }} aria-hidden="true"><span ref={inner} className={styles.rolling}>
-    {chars.map((char, index) => {
-      const place = chars.length - index;
-      return <span key={place} className={styles.place}>
-        <AnimatePresence mode="popLayout" initial={false} custom={state.direction}>
-          <motion.span key={char} className={styles.placeChar} custom={state.direction} variants={variants} initial="from" animate="to" exit="gone"
-            transition={reduced ? { duration: motionTokens.duration.fast } : { duration: motionTokens.duration.standard, ease: enter, delay: Math.min(place * .018, .09) }}>{char}</motion.span>
-        </AnimatePresence>
-      </span>;
-    })}
-  </span></motion.span>;
-}
-
-/** A short word that changes rises in from a soft blur while the old one lifts away a little faster. */
-function RiseText({ text, reduced, children }: { text: string; reduced: boolean; children?: ReactNode }) {
-  return <span className={styles.rise} aria-hidden="true">
-    <AnimatePresence mode="popLayout" initial={false}>
-      <motion.span key={text} className={styles.riseLine} initial={reduced ? { opacity: 0 } : { opacity: 0, y: "0.3em", filter: `blur(${motionTokens.blur.soft}px)` }} animate={{ opacity: 1, y: "0em", filter: "blur(0px)" }}
-        exit={reduced ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: "-0.3em", filter: `blur(${motionTokens.blur.subtle}px)`, transition: { duration: motionTokens.duration.instant, ease: standard } }}
-        transition={{ duration: reduced ? motionTokens.duration.fast : motionTokens.duration.standard, ease: enter }}>{children ?? text}</motion.span>
-    </AnimatePresence>
-  </span>;
-}
-
 export function ActivityHeatmap({ days, label, period, unit: unitProp = CONTRIBUTIONS, thresholds, weekStartsOn = 0, selectedDate = null, onSelectDate, actions, locale = "en-US", className }: ActivityHeatmapProps) {
-  const reduced = useReducedMotionSafe();
   const id = useId();
   // Keyed by its words, so an inline unit object does not rebuild every cell on each render.
   const unit = useMemo(() => ({ one: unitProp.one, other: unitProp.other }), [unitProp.one, unitProp.other]);
   const rootRef = useRef<HTMLDivElement>(null);
-  const plotRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLSpanElement>(null);
-  const measureRef = useRef<HTMLSpanElement>(null);
-  const inView = useInView(plotRef, { once: true, amount: .35 });
+  const tipRef = useRef<HTMLDivElement>(null);
 
   const model = useMemo(() => buildModel(days, weekStartsOn, thresholds, locale), [days, weekStartsOn, thresholds, locale]);
   const formats = useMemo(() => ({
@@ -174,22 +94,6 @@ export function ActivityHeatmap({ days, label, period, unit: unitProp = CONTRIBU
     weekday: new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }),
     number: new Intl.NumberFormat(locale),
   }), [locale]);
-
-  // A new range sweeps forward when it is later than the last one and back when it is earlier.
-  const [range, setRange] = useState({ start: model.start, direction: 1 });
-  if (range.start !== model.start) setRange({ start: model.start, direction: model.start > range.start ? 1 : -1 });
-
-  const [reveal, setReveal] = useState<"hidden" | "revealing" | "done">("hidden");
-  useEffect(() => {
-    if (reveal !== "hidden" || !(inView || reduced)) return;
-    const frame = requestAnimationFrame(() => setReveal(reduced ? "done" : "revealing"));
-    return () => cancelAnimationFrame(frame);
-  }, [inView, reduced, reveal]);
-  useEffect(() => {
-    if (reveal !== "revealing") return;
-    const timer = window.setTimeout(() => setReveal("done"), WAVE + 700);
-    return () => window.clearTimeout(timer);
-  }, [reveal]);
 
   const selectedIndex = selectedDate ? Math.round((toUtc(selectedDate) - model.start) / DAY) : -1;
   const hasSelection = selectedIndex >= 0 && selectedIndex < model.length;
@@ -205,13 +109,10 @@ export function ActivityHeatmap({ days, label, period, unit: unitProp = CONTRIBU
   const previewLevel = (level: number | null) => { window.clearTimeout(previewTimer.current); if (level !== null) setPreview(level); else previewTimer.current = window.setTimeout(() => setPreview(null), 90); };
   useEffect(() => () => window.clearTimeout(previewTimer.current), []);
 
-  // Tooltip: one bubble for the whole grid. It jumps into place when it opens and glides on a spring between cells after that.
+  // Tooltip: one bubble for the whole grid. It moves to each cell at once; only opening and closing fade.
   const [tip, setTip] = useState<Tip | null>(null);
   const [open, setOpen] = useState(false);
-  const [change, setChange] = useState<Change>("instant");
-  const openRef = useRef(false);
   const hideTimer = useRef(0);
-  const tipX = useMotionValue(0), tipY = useMotionValue(0), tipWidth = useMotionValue<number | "auto">("auto");
 
   function contentFor(index: number, anchor: HTMLElement): Tip {
     const count = model.counts[index]!;
@@ -225,7 +126,6 @@ export function ActivityHeatmap({ days, label, period, unit: unitProp = CONTRIBU
   const caption = highlight === null ? "" : `${dayCount} with ${shortRanges[highlight]}`;
   function show(next: Tip) {
     window.clearTimeout(hideTimer.current);
-    setChange(tip && openRef.current ? Math.sign(next.value - tip.value) as Change : "instant");
     setTip(next);
     setOpen(true);
   }
@@ -236,29 +136,21 @@ export function ActivityHeatmap({ days, label, period, unit: unitProp = CONTRIBU
   useEffect(() => () => window.clearTimeout(hideTimer.current), []);
 
   useLayoutEffect(() => {
-    const root = rootRef.current, measure = measureRef.current;
-    if (!tip || !root || !measure) return;
-    const place = (glide: boolean) => {
+    const root = rootRef.current, node = tipRef.current, bubble = node?.firstElementChild as HTMLElement | null;
+    if (!tip || !root || !node || !bubble) return;
+    const place = () => {
       const box = root.getBoundingClientRect(), cell = tip.anchor.getBoundingClientRect();
-      const width = Math.ceil(measure.getBoundingClientRect().width);
-      const half = width / 2 + 13;
+      const half = bubble.offsetWidth / 2;
       const x = Math.min(Math.max(cell.left - box.left + cell.width / 2, half + 2), box.width - half - 2);
-      const y = cell.top - box.top;
-      if (glide) {
-        animate(tipX, x, motionTokens.spring.snappy);
-        animate(tipY, y, motionTokens.spring.snappy);
-        animate(tipWidth, width, motionTokens.spring.morph);
-      } else { tipX.jump(x); tipY.jump(y); tipWidth.jump(width); }
+      node.style.transform = `translate(${x}px, ${cell.top - box.top}px)`;
     };
-    place(open && openRef.current && !reduced);
-    openRef.current = open;
+    place();
     if (!open) return;
     // The grid scrolls sideways on narrow screens; the bubble stays pinned to its cell while it does.
     const scroller = scrollerRef.current;
-    const follow = () => place(false);
-    scroller?.addEventListener("scroll", follow, { passive: true });
-    return () => scroller?.removeEventListener("scroll", follow);
-  }, [tip, open, reduced, tipX, tipY, tipWidth]);
+    scroller?.addEventListener("scroll", place, { passive: true });
+    return () => scroller?.removeEventListener("scroll", place);
+  }, [tip, open]);
 
   const indexOf = (element: Element | null) => {
     const cell = element?.closest<HTMLElement>("[data-index]");
@@ -311,8 +203,8 @@ export function ActivityHeatmap({ days, label, period, unit: unitProp = CONTRIBU
     rootRef.current?.querySelector<HTMLElement>(`[data-level-key="${next}"]`)?.focus();
   }
 
-  // The selection ring glides between cells on CSS. When it first appears it should fade in where it lands, not fly in from its last spot.
-  const ringShown = hasSelection && reveal !== "hidden";
+  // The selection ring moves between cells on CSS. When it first appears it should fade in where it lands, not fly in from its last spot.
+  const ringShown = hasSelection;
   const ringWasShown = useRef(ringShown);
   useLayoutEffect(() => {
     const ring = ringRef.current;
@@ -324,21 +216,18 @@ export function ActivityHeatmap({ days, label, period, unit: unitProp = CONTRIBU
     ringWasShown.current = ringShown;
   }, [ringShown]);
 
-  const maxDiagonal = Math.max(1, model.weeks - 1 + 6);
-  const step = Math.min(12, WAVE / maxDiagonal);
   const cells = useMemo(() => Array.from({ length: 7 }, (_, row) => <div key={row} role="row" className={styles.row}>
     {Array.from({ length: model.weeks }, (_, col) => {
       const index = col * 7 + row - model.lead;
       const inRange = index >= 0 && index < model.length;
-      const wave = { "--wave": `${Math.round((col + row) * step)}ms`, "--wave-back": `${Math.round((maxDiagonal - col - row) * step)}ms` } as CSSProperties;
-      if (!inRange) return <span key={col} className={styles.cell} data-empty="" style={wave} aria-hidden="true" />;
+      if (!inRange) return <span key={col} className={styles.cell} data-empty="" aria-hidden="true" />;
       const count = model.counts[index]!;
       const date = new Date(model.start + index * DAY);
-      return <span key={col} role="gridcell" className={styles.cell} style={wave} data-index={index} data-level={model.levels[index]} tabIndex={index === tabIndexDay ? 0 : -1}
+      return <span key={col} role="gridcell" className={styles.cell} data-index={index} data-level={model.levels[index]} tabIndex={index === tabIndexDay ? 0 : -1}
         aria-selected={onSelectDate ? index === selectedIndex : undefined} aria-label={`${count ? formats.number.format(count) : "No"} ${noun(count, unit)}, ${formats.long.format(date)}`}
         onClick={() => onSelectDate?.(toIso(date.getTime()))} />;
     })}
-  </div>), [model, step, maxDiagonal, tabIndexDay, selectedIndex, formats, unit, onSelectDate]);
+  </div>), [model, tabIndexDay, selectedIndex, formats, unit, onSelectDate]);
 
   const weekdayLabels = useMemo(() => Array.from({ length: 7 }, (_, row) => {
     const weekday = (row + weekStartsOn) % 7;
@@ -353,8 +242,8 @@ export function ActivityHeatmap({ days, label, period, unit: unitProp = CONTRIBU
   return <div ref={rootRef} className={[styles.root, className].filter(Boolean).join(" ")}>
     <div className={styles.header}>
       <p className={styles.summary}>
-        <span className={styles.total}><RollingNumber value={model.total} locale={locale} reduced={reduced} /> {noun(model.total, unit)}</span>{" "}
-        <span className={styles.period}>in <RiseText text={period} reduced={reduced} /></span>
+        <span className={styles.total}><span aria-hidden="true">{formats.number.format(model.total)}</span> {noun(model.total, unit)}</span>{" "}
+        <span className={styles.period}>in <span aria-hidden="true">{period}</span></span>
         <span className={styles.srOnly} role="status">{summary}</span>
       </p>
       {actions && <div className={styles.actions}>{actions}</div>}
@@ -366,9 +255,9 @@ export function ActivityHeatmap({ days, label, period, unit: unitProp = CONTRIBU
           {model.months.map((month, order) => <span key={`${month.month % 12}-${model.months.findIndex(item => item.month % 12 === month.month % 12) === order ? 0 : 1}`} className={styles.month} style={{ "--col": month.col } as CSSProperties}>{month.label}</span>)}
         </div>
         <div className={styles.weekdays} aria-hidden="true">{weekdayLabels.map((text, row) => <span key={row} className={styles.weekday}>{text}</span>)}</div>
-        <div ref={plotRef} className={styles.plot}>
+        <div className={styles.plot}>
           <div ref={gridRef} role="grid" aria-label={label} aria-readonly="true" aria-describedby={`${id}-legend`} className={styles.grid}
-            data-reveal={reveal} data-direction={range.direction < 0 ? "back" : undefined} data-highlight={highlight ?? undefined}
+            data-highlight={highlight ?? undefined}
             onPointerOver={onGridPointerOver} onPointerLeave={onGridPointerLeave} onFocus={onGridFocus} onBlur={onGridBlur} onKeyDown={onGridKeyDown}>
             {cells}
           </div>
@@ -380,7 +269,7 @@ export function ActivityHeatmap({ days, label, period, unit: unitProp = CONTRIBU
     <div className={styles.legend}>
       <span id={`${id}-legend`} className={styles.srOnly}>Darker squares mean more {unit.other}. Levels: {ranges.join(", ")}.</span>
       <span className={styles.caption} aria-live="polite">
-        <RiseText text={caption} reduced={reduced}>{caption && <><span className={styles.captionLong}>{caption}</span><span className={styles.captionShort}>{dayCount}</span></>}</RiseText>
+        {caption && <span aria-hidden="true"><span className={styles.captionLong}>{caption}</span><span className={styles.captionShort}>{dayCount}</span></span>}
         <span className={styles.srOnly}>{caption}</span>
       </span>
       <span className={styles.scale}>
@@ -396,20 +285,11 @@ export function ActivityHeatmap({ days, label, period, unit: unitProp = CONTRIBU
       </span>
     </div>
 
-    <motion.div className={styles.tip} style={{ x: tipX, y: tipY }} aria-hidden="true">
-      <motion.div className={styles.bubble} style={{ x: "-50%" }} initial={false} animate={open && tip ? { opacity: 1, scale: 1 } : { opacity: 0, scale: reduced ? 1 : .96 }}
-        transition={reduced ? { duration: open ? motionTokens.duration.fast : motionTokens.duration.instant } : open ? { ...motionTokens.spring.snappy, opacity: { duration: motionTokens.duration.fast, ease: enter } } : { duration: motionTokens.duration.instant, ease: standard }}>
-        <motion.span className={styles.tipBody} style={{ width: tipWidth }}>
-          <span ref={measureRef} className={styles.tipMeasure}><span className={styles.tipPrimary}>{tip?.primary}</span><span className={styles.tipSecondary}>{tip?.secondary}</span></span>
-          <AnimatePresence mode="popLayout" initial={false} custom={change}>
-            {tip && <motion.span key={tip.key} className={styles.tipLines} custom={change} variants={tipText(reduced)} initial="from" animate="to" exit="gone" transition={{ duration: reduced ? motionTokens.duration.fast : motionTokens.duration.standard, ease: enter }}>
-              <span className={styles.tipPrimary}>{tip.primary}</span>
-              <span className={styles.tipSecondary}>{tip.secondary}</span>
-            </motion.span>}
-          </AnimatePresence>
-        </motion.span>
-      </motion.div>
-    </motion.div>
+    <div ref={tipRef} className={styles.tip} data-open={(open && !!tip) || undefined} aria-hidden="true">
+      <div className={styles.bubble}>
+        {tip && <span className={styles.tipLines}><span className={styles.tipPrimary}>{tip.primary}</span><span className={styles.tipSecondary}>{tip.secondary}</span></span>}
+      </div>
+    </div>
   </div>;
 }
 

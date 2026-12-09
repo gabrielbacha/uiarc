@@ -1,12 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type Ref } from "react";
-import { AnimatePresence, animate, frame, cancelFrame, motion, motionValue, useInView, useReducedMotion, type MotionValue, type Transition } from "motion/react";
-import { motionTokens } from "@/lib/motion-tokens";
+import { useId, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type Ref } from "react";
 import styles from "./donut-chart.module.css";
 
 export interface DonutChartDatum {
-  /** Stable identity. A segment whose key survives a data change keeps its place and color, so switching datasets morphs the arcs. */
+  /** Stable identity. A segment whose key survives a data change keeps its place and color. */
   key: string;
   label: string;
   value: number;
@@ -51,17 +49,9 @@ export interface DonutChartProps {
 }
 
 type Slice = { key: string; label: string; value: number; color?: string; members?: DonutChartDatum[] };
-type Arc = { start: number; end: number };
-type Segment = { start: MotionValue<number>; end: MotionValue<number>; lift: MotionValue<number>; off: () => void };
 
 const OTHER = "__other";
 const TAU = Math.PI * 2;
-const { spring, ease, stagger, duration } = motionTokens;
-/** Motion drops inherited velocity on time-defined springs, so values that retarget mid-flight run the same springs written as stiffness and damping. */
-const physical = ({ visualDuration, bounce }: { visualDuration: number; bounce: number }, restDelta = .0005) => { const root = (2 * Math.PI) / (visualDuration * 1.2); return { type: "spring" as const, stiffness: root * root, damping: 2 * (1 - bounce) * root, restDelta, restSpeed: restDelta * 2 }; };
-const reveal = physical({ visualDuration: .72, bounce: 0 });
-const settle = physical({ visualDuration: .5, bounce: 0 });
-const pop = physical(spring.snappy, .002);
 /** Neutral steps after the four series colors, and the quietest step for Other. */
 const NEUTRAL = [56, 42, 32];
 const seriesColor = (index: number) => index < 4 ? `var(--series-${index + 1})` : `color-mix(in oklab, var(--foreground) ${NEUTRAL[(index - 4) % NEUTRAL.length]}%, var(--surface))`;
@@ -134,47 +124,14 @@ function sector(c: number, R: number, r: number, t0: number, t1: number, gap: nu
   return `${d}Z`;
 }
 
-/** A number that counts to each new value, written straight to the DOM so no frame re-renders React. Whole targets count in whole steps. */
-function Count({ value, format, reduced }: { value: number; format: (value: number) => string; reduced: boolean }) {
-  const node = useRef<HTMLSpanElement>(null);
-  const [initial] = useState(() => format(value));
-  const live = useRef<{ mv: MotionValue<number>; format: (value: number) => string; target: number } | null>(null);
-  useLayoutEffect(() => {
-    const el = node.current;
-    if (!el) return;
-    if (!live.current) {
-      const state = { mv: motionValue(value), format, target: value };
-      state.mv.on("change", now => { el.textContent = state.format(Number.isInteger(state.target) ? Math.round(now) : now); });
-      live.current = state;
-    }
-    const state = live.current;
-    state.format = format;
-    if (state.target === value && !reduced) { if (!state.mv.isAnimating()) el.textContent = format(value); return; }
-    state.target = value;
-    if (reduced) { state.mv.jump(value); el.textContent = format(value); return; }
-    animate(state.mv, value, physical({ visualDuration: .4, bounce: 0 }, Math.max(Math.abs(value - state.mv.get()) * .001, 1e-6)));
-  }, [value, format, reduced]);
-  useEffect(() => () => { live.current?.mv.destroy(); live.current = null; }, []);
-  return <span ref={node}>{initial}</span>;
-}
-
-/** Center readouts stay mounted in one grid cell and roll like a drum: the ones before the active segment wait above, the ones after it below. */
-const drum = (place: number, reduced: boolean): { animate: { opacity: number; y: string }; transition: Transition } => ({
-  animate: { opacity: place === 0 ? 1 : 0, y: `${.45 * Math.sign(place)}em` },
-  transition: reduced ? { duration: 0 } : place === 0 ? { duration: duration.standard, ease: [...ease.enter] } : { duration: duration.fast, ease: [...ease.standard] },
-});
-
-const subscribeNothing = () => () => {};
-function useReducedMotionSafe() {
-  const hydrated = useSyncExternalStore(subscribeNothing, () => true, () => false);
-  return !!useReducedMotion() && hydrated;
-}
-
+/**
+ * Fork (MOTION.md): no motion. No sweep-in on view, no arc morph when data changes or a segment is hidden, no count-up and
+ * no rolling centre readout. Arcs are recomputed only when the data, the hidden set or the size changes; the active
+ * segment slides out on a short CSS transform transition.
+ */
 export function DonutChart({ data, label, unit = "", formatValue = value => grouped.format(value), totalLabel = "Total", size = 208, thickness = 24, groupBelow = .04, maxSegments = 6, otherLabel = "Other", activeKey, defaultActiveKey = null, onActiveChange, hiddenKeys, defaultHiddenKeys, onHiddenKeysChange, legendAction = "toggle", legend = true, emptyLabel = "No data yet", ref, className }: DonutChartProps) {
-  const reduced = useReducedMotionSafe();
   const figure = useRef<HTMLElement>(null);
   useImperativeHandle(ref, () => figure.current as HTMLElement);
-  const inView = useInView(figure, { once: true, amount: .35 });
   const legendId = useId();
   const slices = sliceData(data, groupBelow, maxSegments, otherLabel);
 
@@ -195,20 +152,6 @@ export function DonutChart({ data, label, unit = "", formatValue = value => grou
     setPalette(next);
   }
   const colorFor = (item: Slice) => item.color ?? (item.key === OTHER ? OTHER_COLOR : seriesColor(palette.get(item.key) ?? 0));
-
-  // Leaving segments stay drawn in their old place while they close, then drop out once they have.
-  const [drawn, setDrawn] = useState<Slice[]>(slices);
-  const [seenSignature, setSeenSignature] = useState(signature);
-  if (seenSignature !== signature) {
-    setSeenSignature(signature);
-    const next = [...slices];
-    drawn.forEach((item, index) => {
-      if (next.some(slice => slice.key === item.key)) return;
-      const before = drawn.slice(0, index).reverse().find(prior => next.some(slice => slice.key === prior.key));
-      next.splice(before ? next.findIndex(slice => slice.key === before.key) + 1 : 0, 0, { ...item, value: 0 });
-    });
-    setDrawn(next);
-  }
 
   // Selection is controlled or not; hover and focus preview on top of it.
   const [ownActive, setOwnActive] = useState<string | null>(defaultActiveKey);
@@ -233,91 +176,13 @@ export function DonutChart({ data, label, unit = "", formatValue = value => grou
   // Geometry in the chart's own units; the SVG scales with its container.
   const c = size / 2, outer = c - MARGIN, inner = Math.max(8, outer - thickness);
   const corner = Math.min(CORNER, thickness / 4);
-  const geometry = useRef({ c, outer, inner, corner });
-  const segments = useRef(new Map<string, Segment>());
-  const paths = useRef(new Map<string, SVGPathElement>());
-  const registerPath = useCallback((node: SVGPathElement | null) => {
-    const key = node?.dataset.key;
-    if (!node || !key) return;
-    paths.current.set(key, node);
-    return () => { if (paths.current.get(key) === node) paths.current.delete(key); };
-  }, []);
-
-  // One paint per frame, whatever moved: every path's shape and lift are written straight to the DOM.
-  const paint = useCallback(() => {
-    const { c, outer, inner, corner } = geometry.current;
-    for (const [key, node] of paths.current) {
-      const segment = segments.current.get(key);
-      if (!segment) { node.setAttribute("d", ""); continue; }
-      const start = segment.start.get(), end = segment.end.get(), lift = Math.max(0, segment.lift.get());
-      const R = outer + lift * GROW;
-      node.setAttribute("d", sector(c, R, inner - lift * GROW * .5, start, end, GAP, corner));
-      node.setAttribute("fill-opacity", n2(Math.min(1, Math.max(0, (breadth(R, start, end, GAP) - 1) / 3))));
-      const middle = ((start + end) / 2) * TAU - Math.PI / 2, distance = lift * LIFT;
-      node.setAttribute("transform", `translate(${n2(Math.cos(middle) * distance)} ${n2(Math.sin(middle) * distance)})`);
-    }
-  }, []);
-  const schedule = useCallback(() => { frame.render(paint); }, [paint]);
-  useLayoutEffect(() => { geometry.current = { c, outer, inner, corner }; paint(); });
-  useEffect(() => () => { cancelFrame(paint); for (const segment of segments.current.values()) segment.off(); segments.current.clear(); }, [paint]);
-
-  const targets = useRef(new Map<string, Arc>());
-  const latest = useRef({ drawn, slices });
-  useLayoutEffect(() => { latest.current = { drawn, slices }; });
-
-  // New data, or a segment shown or hidden, moves every arc from wherever it is on screen, keeping its velocity if it was already moving.
-  const shown = inView || reduced;
-  useEffect(() => {
-    if (!shown) return;
-    const { drawn: order, slices: now } = latest.current;
-    const goal = layout(now, hidden);
-    targets.current = goal;
-    const first = segments.current.size === 0;
-    const place = (index: number) => { const before = order.slice(0, index).reverse().find(item => goal.has(item.key)); return before ? goal.get(before.key)!.end : 0; };
-    const drop = (key: string) => {
-      if (latest.current.slices.some(item => item.key === key)) return;
-      segments.current.get(key)?.off();
-      segments.current.delete(key);
-      setDrawn(list => list.filter(item => item.key !== key));
-    };
-    order.forEach((item, index) => {
-      const leaving = !goal.has(item.key);
-      const to = goal.get(item.key) ?? { start: place(index), end: place(index) };
-      let segment = segments.current.get(item.key);
-      if (!segment) {
-        // A new segment opens from the edge of the one before it, as it is right now.
-        const prior = order.slice(0, index).reverse().map(entry => segments.current.get(entry.key)).find(Boolean);
-        const from = first ? 0 : prior ? prior.end.get() : 0;
-        const start = motionValue(from), end = motionValue(from), lift = motionValue(0);
-        const offs = [start.on("change", schedule), end.on("change", schedule), lift.on("change", schedule)];
-        segment = { start, end, lift, off: () => { offs.forEach(off => off()); start.destroy(); end.destroy(); lift.destroy(); } };
-        segments.current.set(item.key, segment);
-      }
-      if (reduced) {
-        segment.start.jump(to.start); segment.end.jump(to.end);
-        if (leaving) drop(item.key);
-        return;
-      }
-      if (first) {
-        // One sweep: every segment leaves the top together, and each trailing edge follows a beat behind the one before.
-        animate(segment.start, to.start, reveal);
-        animate(segment.end, to.end, { ...reveal, delay: .04 + index * stagger.item });
-        return;
-      }
-      animate(segment.start, to.start, settle);
-      animate(segment.end, to.end, { ...settle, onComplete: leaving ? () => drop(item.key) : undefined });
-    });
-    schedule();
-  }, [shown, signature, reduced, schedule]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // The active segment slides out along its middle and thickens a little; the one it replaces settles back at the same time.
-  useEffect(() => {
-    for (const [key, segment] of segments.current) {
-      const to = key === current ? 1 : 0;
-      if (reduced) segment.lift.jump(to);
-      else if (segment.lift.get() !== to || segment.lift.isAnimating()) animate(segment.lift, to, pop);
-    }
-  }, [current, reduced, drawn, shown]);
+  const arcs = useMemo(() => layout(slices, hidden), [signature]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shapes = useMemo(() => new Map(slices.map(item => {
+    const arc = arcs.get(item.key)!;
+    const shape = (lift: number) => { const R = outer + lift * GROW; return { d: sector(c, R, inner - lift * GROW * .5, arc.start, arc.end, GAP, corner), opacity: n2(Math.min(1, Math.max(0, (breadth(R, arc.start, arc.end, GAP) - 1) / 3))) }; };
+    const middle = ((arc.start + arc.end) / 2) * TAU - Math.PI / 2;
+    return [item.key, { rest: shape(0), lifted: shape(1), shift: `translate(${n2(Math.cos(middle) * LIFT)}px, ${n2(Math.sin(middle) * LIFT)}px)` }];
+  })), [arcs, c, corner, inner, outer]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // One pointer handler for the whole ring: the angle picks the segment, so crossing a gap never drops the hover.
   const svg = useRef<SVGSVGElement>(null);
@@ -329,7 +194,7 @@ export function DonutChart({ data, label, unit = "", formatValue = value => grou
     if (radius < inner - 6 || radius > c) return null;
     let turn = (Math.atan2(y, x) + Math.PI / 2) / TAU;
     if (turn < 0) turn += 1;
-    for (const [key, arc] of targets.current) if (arc.end > arc.start && turn >= arc.start && turn < arc.end && visible.some(item => item.key === key)) return key;
+    for (const [key, arc] of arcs) if (arc.end > arc.start && turn >= arc.start && turn < arc.end && visible.some(item => item.key === key)) return key;
     return undefined;
   };
   const onRingMove = (event: PointerEvent<SVGSVGElement>) => {
@@ -369,7 +234,7 @@ export function DonutChart({ data, label, unit = "", formatValue = value => grou
   };
   const onLegendBlur = (event: FocusEvent<HTMLButtonElement>) => { if (!(event.relatedTarget instanceof Node && event.currentTarget.closest("ul")?.contains(event.relatedTarget))) setPreview(null); };
 
-  // One readout per segment plus the total; the active one rolls in from the side it sits on, so moving clockwise rolls the drum forward.
+  // One readout per segment plus the total, all in one grid cell so a swap never resizes anything; only the active one shows.
   const identity = activeSlice ? activeSlice.key : total ? "__total" : "__empty";
   const readouts = [{ key: "__total", label: total ? totalLabel : emptyLabel, value: total, meta: null as Slice | null }, ...slices.map(item => ({ key: item.key, label: item.label, value: item.value, meta: item as Slice | null }))];
   const activeIndex = Math.max(0, readouts.findIndex(item => item.key === (identity === "__empty" ? "__total" : identity)));
@@ -382,22 +247,22 @@ export function DonutChart({ data, label, unit = "", formatValue = value => grou
     <div className={styles.ring} style={{ width: size, "--inner": `${(inner * 2) / size * 100}%` } as CSSProperties}
       tabIndex={legend ? undefined : 0} role={legend ? undefined : "group"} aria-label={legend ? undefined : ringLabel} onKeyDown={legend ? undefined : onRingKey} onBlur={legend ? undefined : () => setPreview(null)}>
       <svg ref={svg} className={styles.svg} viewBox={`0 0 ${size} ${size}`} aria-hidden="true" focusable="false" onPointerMove={onRingMove} onPointerLeave={() => setPreview(null)} onClick={onRingClick} data-hovering={current !== null || undefined}>
-        <circle className={styles.track} cx={c} cy={c} r={(outer + inner) / 2} strokeWidth={outer - inner} data-idle={(!shown || !total) || undefined} />
-        {drawn.map(item => <path key={item.key} ref={registerPath} data-key={item.key} className={styles.segment} data-active={item.key === current || undefined} data-dim={(current !== null && item.key !== current) || undefined} style={{ "--slice": colorFor(item) } as CSSProperties} />)}
+        <circle className={styles.track} cx={c} cy={c} r={(outer + inner) / 2} strokeWidth={outer - inner} data-idle={!total || undefined} />
+        {slices.map(item => { const shape = shapes.get(item.key)!, active = item.key === current, drawn = active ? shape.lifted : shape.rest; return <path key={item.key} data-key={item.key} className={styles.segment} d={drawn.d} fillOpacity={drawn.opacity} data-active={active || undefined} data-dim={(current !== null && !active) || undefined} style={{ "--slice": colorFor(item), transform: active ? shape.shift : undefined } as CSSProperties} />; })}
       </svg>
       <div className={styles.center} aria-hidden="true">
-        {readouts.map((item, index) => <motion.span key={item.key} className={styles.readout} initial={false} {...drum(index - activeIndex, reduced)}>
+        {readouts.map((item, index) => <span key={item.key} className={styles.readout} data-shown={index === activeIndex || undefined}>
           <span className={styles.centerLabel}>{item.label}</span>
-          <span className={styles.centerValue}>{item.value || item.meta ? <Count value={item.value} format={formatValue} reduced={reduced} /> : " "}</span>
-          <span className={styles.centerMeta}>{item.meta ? <><Count value={total && !hidden.has(item.key) ? item.value / total : 0} format={shareText} reduced={reduced} /> of {totalLabel.toLowerCase()}</> : unit || " "}</span>
-        </motion.span>)}
+          <span className={styles.centerValue}>{item.value || item.meta ? formatValue(item.value) : " "}</span>
+          <span className={styles.centerMeta}>{item.meta ? <>{shareText(total && !hidden.has(item.key) ? item.value / total : 0)} of {totalLabel.toLowerCase()}</> : unit || " "}</span>
+        </span>)}
       </div>
     </div>
     {legend && slices.length > 0 && <ul className={styles.legend} aria-label={`${label}, segments${legendAction === "toggle" ? ". Press a segment to show or hide it" : ""}`} id={legendId} onPointerLeave={() => setPreview(null)}>
-      <AnimatePresence initial={false}>{slices.map((item, index) => {
+      {slices.map((item, index) => {
         const off = hidden.has(item.key);
-        // A row that joins or leaves (a part folding into Other, say) opens or closes its height, so the rows below and the card around them glide instead of jumping.
-        return <motion.li key={item.key} className={styles.item} initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={reduced ? { duration: 0 } : spring.smooth}>
+        // Fork (MOTION.md): a row that joins or leaves appears or goes at once; no height animation.
+        return <li key={item.key} className={styles.item}>
           <button ref={node => { if (node) rows.current[index] = node; }} type="button" className={styles.row} aria-pressed={legendAction === "toggle" ? !off : selected === item.key} aria-label={off ? `${item.label}, hidden` : describe(item)} data-active={item.key === current || undefined} data-pinned={selected === item.key || undefined} data-hidden={off || undefined} style={{ "--slice": colorFor(item) } as CSSProperties}
             onClick={() => legendAction === "toggle" ? setHidden(item.key) : select(selected === item.key ? null : item.key)}
             onPointerEnter={event => { if (event.pointerType === "mouse") setPreview(off ? null : item.key); }}
@@ -407,11 +272,11 @@ export function DonutChart({ data, label, unit = "", formatValue = value => grou
               <span className={styles.rowLabel}>{item.label}</span>
               {item.members && <span className={styles.rowMembers}>{members(item)}</span>}
             </span>
-            <span className={styles.rowValue} aria-hidden="true"><Count value={item.value} format={formatValue} reduced={reduced} /></span>
-            <span className={styles.rowShare} aria-hidden="true"><Count value={off || !total ? 0 : item.value / total} format={shareText} reduced={reduced} /></span>
+            <span className={styles.rowValue} aria-hidden="true">{formatValue(item.value)}</span>
+            <span className={styles.rowShare} aria-hidden="true">{shareText(off || !total ? 0 : item.value / total)}</span>
           </button>
-        </motion.li>;
-      })}</AnimatePresence>
+        </li>;
+      })}
     </ul>}
     <p className={styles.srOnly}>{summary}</p>
     <p className={styles.srOnly} aria-live="polite">{announcement}</p>

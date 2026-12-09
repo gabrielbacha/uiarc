@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type Ref } from "react";
-import { animate, motion, useInView, useMotionValue, useReducedMotion, useSpring } from "motion/react";
-import { motionTokens } from "@/lib/motion-tokens";
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type Ref } from "react";
 import styles from "./brush-chart.module.css";
 
 export interface BrushChartDatum {
@@ -33,7 +31,7 @@ export interface BrushChartProps {
   formatDate?: (date: Date) => string;
   /** Events drawn as markers on both charts. */
   annotations?: BrushChartAnnotation[];
-  /** Controlled window as [start, end] epoch milliseconds. A new value glides the window there. */
+  /** Controlled window as [start, end] epoch milliseconds. A new value moves the window there. */
   range?: [number, number];
   /** Initial window when uncontrolled. Defaults to the whole series. */
   defaultRange?: [number, number];
@@ -54,12 +52,6 @@ type Point = { t: number; value: number };
 type Drag = { mode: "start" | "end" | "pan" | "new"; pointerX: number; from: [number, number]; anchor: number; moved: boolean };
 
 const DAY = 86_400_000;
-const { spring } = motionTokens;
-const physical = ({ visualDuration, bounce }: { visualDuration: number; bounce: number }, restDelta = .001) => { const root = (2 * Math.PI) / (visualDuration * 1.2); return { type: "spring" as const, stiffness: root * root, damping: 2 * (1 - bounce) * root, restDelta, restSpeed: restDelta * 2 }; };
-const settle = physical(spring.smooth);
-const glide = physical(spring.snappy, .01);
-const follow = { stiffness: glide.stiffness, damping: glide.damping, restDelta: .01 };
-const draw = physical({ visualDuration: .9, bounce: 0 });
 const TOP = 28, GAP = 14, GRIP = 14;
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 const grouped = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
@@ -137,12 +129,6 @@ function linePath(points: Point[], from: number, to: number, x: (t: number) => n
   return `M${parts.join("L")}`;
 }
 
-const subscribeNothing = () => () => {};
-function useReducedMotionSafe() {
-  const hydrated = useSyncExternalStore(subscribeNothing, () => true, () => false);
-  return !!useReducedMotion() && hydrated;
-}
-
 function useWidth<T extends HTMLElement>() {
   const node = useRef<T>(null);
   const [width, setWidth] = useState(0);
@@ -159,12 +145,10 @@ function useWidth<T extends HTMLElement>() {
 }
 
 export function BrushChart({ data, label, unit = "", formatValue = value => grouped.format(value), formatTick = value => compact.format(value), formatDate = date => fullDate.format(date), annotations = [], range, defaultRange, onRangeChange, minSpan = 7 * DAY, height = 240, overviewHeight = 52, emptyLabel = "No data yet", ref, className }: BrushChartProps) {
-  const reduced = useReducedMotionSafe();
   const uid = `brush${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const figure = useRef<HTMLElement>(null);
   const tip = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => figure.current as HTMLElement);
-  const inView = useInView(figure, { once: true, amount: .3 });
   const [plot, width] = useWidth<HTMLDivElement>();
   const [strip, stripWidth] = useWidth<HTMLDivElement>();
 
@@ -186,27 +170,20 @@ export function BrushChart({ data, label, unit = "", formatValue = value => grou
     return [s, s + span];
   };
 
-  // The window: follows the finger 1:1 while dragged, glides on a spring when set from outside or reset.
+  // The window follows the finger 1:1 while dragged. Fork (MOTION.md): a range set from outside, a reset or a tap moves it at once (no spring).
   const [view, setView] = useState<[number, number]>(() => range ?? defaultRange ?? whole);
   const viewRef = useRef(view);
-  const flight = useRef<{ stop: () => void } | null>(null);
   const place = (next: [number, number]) => { viewRef.current = next; setView(next); };
-  const glideTo = (next: [number, number]) => {
-    flight.current?.stop();
-    const from = viewRef.current;
-    if (reduced) { place(next); return; }
-    flight.current = animate(0, 1, { ...settle, onUpdate: t => place([from[0] + (next[0] - from[0]) * t, from[1] + (next[1] - from[1]) * t]) });
-  };
-  const commit = (next: [number, number], smooth: boolean) => {
+  const commit = (next: [number, number]) => {
     const target = fit(next);
-    if (smooth) glideTo(target); else { flight.current?.stop(); place(target); }
+    place(target);
     onRangeChange?.(target);
   };
   const rangeKey = range ? `${range[0]}:${range[1]}` : "";
   useEffect(() => {
     if (!range || empty) return;
     const target = fit(range), now = viewRef.current;
-    if (Math.abs(target[0] - now[0]) + Math.abs(target[1] - now[1]) > 1000) glideTo(target);
+    if (Math.abs(target[0] - now[0]) + Math.abs(target[1] - now[1]) > 1000) place(target);
   }, [rangeKey, empty]); // eslint-disable-line react-hooks/exhaustive-deps
   // Data that no longer covers the window pulls it back inside.
   useEffect(() => { if (!empty) { const target = fit(viewRef.current); if (target[0] !== viewRef.current[0] || target[1] !== viewRef.current[1]) place(target); } }, [first, lastT]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -218,27 +195,20 @@ export function BrushChart({ data, label, unit = "", formatValue = value => grou
   for (let index = from; index < to; index++) peak = Math.max(peak, points[index]!.value);
   const scale = niceTop(peak * 1.04);
 
-  // The value axis springs to the tallest point in view, so zooming into a quiet stretch fills the plot.
-  const [top, setTop] = useState(scale.top);
-  const topFlight = useRef<{ stop: () => void } | null>(null);
-  const aimed = useRef(scale.top);
-  useEffect(() => {
-    if (aimed.current === scale.top) return;
-    aimed.current = scale.top;
-    topFlight.current?.stop();
-    if (reduced) return;
-    topFlight.current = animate(top, scale.top, { ...settle, onUpdate: setTop });
-  }, [reduced, scale.top]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { flight.current?.stop(); topFlight.current?.stop(); }, []);
-
   const plotH = height;
   const x = (t: number) => ((t - start) / span) * width;
-  const topNow = reduced ? scale.top : top;
+  // The value axis fits the tallest point in view at once, so zooming into a quiet stretch fills the plot.
+  const topNow = scale.top;
   const y = (value: number) => TOP + (1 - value / (topNow || 1)) * (plotH - TOP);
-  const line = width && !empty ? linePath(points, from, to, x, y, width) : "";
-  const area = line ? `${line}L${x(points[to - 1]!.t).toFixed(1)},${plotH}L${x(points[from]!.t).toFixed(1)},${plotH}Z` : "";
-  const trend = width && !empty ? linePath(smooth, from, to, x, y, width * 4) : "";
-  const band = trend ? `${linePath(smooth.map(point => ({ t: point.t, value: point.high })), from, to, x, y, width * 4)}L${linePath(smooth.map(point => ({ t: point.t, value: point.low })), from, to, x, y, width * 4).slice(1).split("L").reverse().join("L")}Z` : "";
+  // Fork (MOTION.md): the paths are rebuilt only when the window, the data or the size changes, never on hover.
+  const { line, area, trend, band } = useMemo(() => {
+    const px = (t: number) => ((t - start) / span) * width, py = (value: number) => TOP + (1 - value / (topNow || 1)) * (plotH - TOP);
+    const line = width && !empty ? linePath(points, from, to, px, py, width) : "";
+    const area = line ? `${line}L${px(points[to - 1]!.t).toFixed(1)},${plotH}L${px(points[from]!.t).toFixed(1)},${plotH}Z` : "";
+    const trend = width && !empty ? linePath(smooth, from, to, px, py, width * 4) : "";
+    const band = trend ? `${linePath(smooth.map(point => ({ t: point.t, value: point.high })), from, to, px, py, width * 4)}L${linePath(smooth.map(point => ({ t: point.t, value: point.low })), from, to, px, py, width * 4).slice(1).split("L").reverse().join("L")}Z` : "";
+    return { line, area, trend, band };
+  }, [empty, from, plotH, points, smooth, span, start, to, topNow, width]);
   // How much of the raw line shows: all of it past about four pixels a point, none below about three.
   const pxPerPoint = empty ? width : (width * (lastT - first)) / (points.length - 1) / span;
   const detail = clamp((pxPerPoint - 2.75) / 1.5, 0, 1);
@@ -257,18 +227,7 @@ export function BrushChart({ data, label, unit = "", formatValue = value => grou
   }, [smooth, events, stripWidth, overviewHeight, empty]); // eslint-disable-line react-hooks/exhaustive-deps
   const wx0 = ox(start), wx1 = ox(end);
 
-  // The line draws in from the left once, the first time it is seen.
-  const drawn = useMotionValue(0);
-  const [reveal, setReveal] = useState(0);
-  useEffect(() => {
-    if (empty) return;
-    if (reduced) { drawn.jump(1); return; }
-    if (!inView || drawn.get() >= 1) return;
-    const controls = animate(drawn, 1, { ...draw, onUpdate: setReveal });
-    return () => controls.stop();
-  }, [drawn, empty, inView, reduced]);
-
-  // Crosshair on the nearest point in view; the tooltip glides beside it and never leaves the plot.
+  // Crosshair on the nearest point in view; the tooltip sits beside it at once and never leaves the plot. No draw-in on view.
   const [active, setActive] = useState<number | null>(null);
   const [hoverEvent, setHoverEvent] = useState<number | null>(null);
   const index = active !== null && active >= from && active < to ? active : null;
@@ -282,22 +241,17 @@ export function BrushChart({ data, label, unit = "", formatValue = value => grou
   const cx = index === null ? 0 : x(points[index]!.t), cy = index === null ? 0 : y(smooth[index]!.value + (points[index]!.value - smooth[index]!.value) * detail);
   const eventAt = index === null ? null : events.find(event => Math.abs(event.t - points[index]!.t) < DAY / 2) ?? null;
   const shownEvent = hoverEvent !== null ? events[hoverEvent] : null;
-  const tipX = useMotionValue(0), tipY = useMotionValue(0);
-  const tipSpringX = useSpring(tipX, follow), tipSpringY = useSpring(tipY, follow);
   const tipOn = index !== null || shownEvent !== null;
-  const wasOn = useRef(false);
   useLayoutEffect(() => {
     const bubble = tip.current;
-    if (!tipOn || !bubble || !width) { wasOn.current = false; return; }
+    if (!tipOn || !bubble || !width) return;
     const ax = shownEvent ? x(shownEvent.t) : cx, ay = shownEvent ? TOP : cy;
     const tw = bubble.offsetWidth, th = bubble.offsetHeight;
     let left = ax + GAP;
     if (left + tw > width) left = ax - GAP - tw;
     let topY = ay - th - GAP;
     if (topY < 0) topY = ay + GAP;
-    tipX.set(clamp(left, 0, Math.max(0, width - tw))); tipY.set(clamp(topY, 0, Math.max(0, plotH - th)));
-    if (!wasOn.current || reduced) { tipSpringX.jump(tipX.get()); tipSpringY.jump(tipY.get()); }
-    wasOn.current = true;
+    bubble.style.transform = `translate(${clamp(left, 0, Math.max(0, width - tw))}px, ${clamp(topY, 0, Math.max(0, plotH - th))}px)`;
   });
 
   const onPlotMove = (event: PointerEvent<HTMLDivElement>) => { if (event.pointerType === "mouse" || event.buttons) setActive(nearest(event.clientX)); };
@@ -320,7 +274,6 @@ export function BrushChart({ data, label, unit = "", formatValue = value => grou
     const mode: Drag["mode"] = Math.abs(px - wx0) <= GRIP && px <= (wx0 + wx1) / 2 ? "start" : Math.abs(px - wx1) <= GRIP ? "end" : px > wx0 && px < wx1 ? "pan" : "new";
     drag.current = { mode, pointerX: event.clientX, from: viewRef.current, anchor: toTime(event.clientX), moved: false };
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    flight.current?.stop();
   };
   const onStripMove = (event: PointerEvent<HTMLDivElement>) => {
     const current = drag.current;
@@ -334,16 +287,16 @@ export function BrushChart({ data, label, unit = "", formatValue = value => grou
       : current.mode === "end" ? [s, clamp(t, s + least, lastT)]
       : [Math.min(current.anchor, t), Math.max(current.anchor, t)];
     if (current.mode === "new" && next[1] - next[0] < least) { if (t >= current.anchor) next[1] = next[0] + least; else next[0] = next[1] - least; }
-    commit(next, false);
+    commit(next);
   };
   const onStripUp = () => {
     const current = drag.current;
     drag.current = null;
     if (!current || current.moved || current.mode !== "new") return;
     const half = (viewRef.current[1] - viewRef.current[0]) / 2;
-    commit([current.anchor - half, current.anchor + half], true);
+    commit([current.anchor - half, current.anchor + half]);
   };
-  const reset = () => commit(whole, true);
+  const reset = () => commit(whole);
 
   const stepSize = Math.max(DAY, (lastT - first) / Math.max(1, points.length - 1));
   const onHandleKey = (event: KeyboardEvent<HTMLDivElement>, edge: "start" | "end" | "window") => {
@@ -362,7 +315,7 @@ export function BrushChart({ data, label, unit = "", formatValue = value => grou
     }
     if (!next) return;
     event.preventDefault();
-    commit(next, false);
+    commit(next);
   };
 
   const format = (value: number) => `${formatValue(value)}${unit ? ` ${unit}` : ""}`;
@@ -390,11 +343,10 @@ export function BrushChart({ data, label, unit = "", formatValue = value => grou
         onPointerUp={event => { if (event.pointerType !== "mouse") setActive(null); }} onPointerCancel={() => setActive(null)} onPointerLeave={event => { if (event.pointerType === "mouse") setActive(null); }}
         onKeyDown={onPlotKey} onBlur={() => setActive(null)} onDoubleClick={reset} onFocus={event => { if (event.currentTarget.matches(":focus-visible") && !empty) setActive(current => current ?? to - 1); }}>
         <svg className={styles.svg} width="100%" height={plotH} aria-hidden="true" focusable="false">
-          <defs><clipPath id={`${uid}-plot`}><rect x={0} y={-8} width={Math.max(0, width * (reduced ? 1 : reveal))} height={plotH + 16} /></clipPath></defs>
           {ticks.slice(1).map(value => <line key={value} className={styles.grid} x1={0} x2="100%" y1={Math.round(y(value)) + .5} y2={Math.round(y(value)) + .5} />)}
           <line className={styles.baseline} x1={0} x2="100%" y1={plotH - .5} y2={plotH - .5} />
           {inWindow.map(event => <line key={event.t} className={styles.eventRule} x1={Math.round(x(event.t)) + .5} x2={Math.round(x(event.t)) + .5} y1={TOP - 10} y2={plotH} data-active={shownEvent?.t === event.t || eventAt?.t === event.t || undefined} />)}
-          <g clipPath={`url(#${uid}-plot)`}>
+          <g>
             <path className={styles.band} d={band} style={{ opacity: 1 - detail }} />
             <path className={styles.area} d={area} style={{ opacity: detail }} />
             <path className={styles.trend} d={trend} style={{ opacity: 1 - detail }} />
@@ -408,7 +360,7 @@ export function BrushChart({ data, label, unit = "", formatValue = value => grou
           <span className={styles.eventDot} />
           <span className={styles.eventLabel}>{event.label}</span>
         </span>; })}
-        <motion.div ref={tip} className={styles.tooltip} style={{ x: reduced ? tipX : tipSpringX, y: reduced ? tipY : tipSpringY }} aria-hidden="true">
+        <div ref={tip} className={styles.tooltip} aria-hidden="true">
           {shownEvent ? <>
             <p className={styles.tipTitle}>{formatDate(new Date(shownEvent.t))}</p>
             <p className={styles.tipValue}>{shownEvent.label}</p>
@@ -420,7 +372,7 @@ export function BrushChart({ data, label, unit = "", formatValue = value => grou
             {change !== null && <p className={styles.tipNote}>{`${change >= 0 ? "+" : "\u2212"}${Math.abs(change * 100).toFixed(1)}% vs a week earlier`}</p>}
             {eventAt && <p className={styles.tipEvent}><span className={styles.tipEventDot} />{eventAt.label}</p>}
           </> : null}
-        </motion.div>
+        </div>
         {empty && <p className={styles.message}>{emptyLabel}</p>}
       </div>
       <div className={styles.gutter} aria-hidden="true">

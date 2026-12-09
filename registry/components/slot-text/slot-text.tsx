@@ -2,13 +2,17 @@
 
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
-import { AnimatePresence, animate, motion, useMotionValue, usePresence, useReducedMotion, useTransform, useVelocity } from "motion/react";
+import { animate, motion, useInView, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import styles from "./slot-text.module.css";
 
 /**
  * Text and numbers that spin into their new value like slot machine reels. Every character is a reel; digits count through
  * the wheel in the direction the number moved, letters shuffle through the alphabet, and reels stop one after another from
  * left to right with a soft, overshoot-free landing. Use it for prices, stats, and launch moments where a change deserves a beat.
+ *
+ * Fork (MOTION.md): the reels move by transform only. No motion blur filter while spinning, and no width spring per reel: a reel
+ * sizes to its character, and reels that join or leave appear or go at once. Off screen or under reduced motion the value
+ * changes at once.
  */
 export interface SlotTextProps {
   /** The value to show. Numbers pass through format; strings render as they are. */
@@ -79,14 +83,10 @@ interface ReelProps {
 
 function Reel({ char, order, entering, rising, duration, stagger, spins, reduced }: ReelProps) {
   const pos = useMotionValue(0);
-  const width = useMotionValue<number | "auto">("auto");
-  const sizer = useRef<HTMLSpanElement>(null);
-  const [isPresent, safeToRemove] = usePresence();
   const [reel, setReel] = useState(() => ({
     char,
     strip: entering && !reduced ? buildStrip("", char, spins, rising, char.charCodeAt(0) + order) : [char],
     from: 0,
-    grow: entering,
     time: duration + order * stagger,
   }));
 
@@ -99,53 +99,38 @@ function Reel({ char, order, entering, rising, duration, stagger, spins, reduced
       char,
       strip: reduced ? [char] : buildStrip(visible, char, spins, rising, char.charCodeAt(0) * 31 + visible.charCodeAt(0) * 7 + order + reel.strip.length),
       from: reduced ? 0 : current - index,
-      grow: false,
       time: duration + order * stagger,
     });
   }
 
-  const blur = useTransform(useVelocity(pos), velocity => {
-    const amount = Math.min(Math.abs(velocity) * .05, 2.4);
-    return amount < .15 ? "none" : `blur(${amount.toFixed(2)}px)`;
-  });
   // Cells are taller than the line, so the neighbours of a landed glyph sit fully outside the window.
   const y = useTransform(pos, value => `translate3d(0, ${(-value * CELL).toFixed(4)}em, 0)`);
 
+  // Read through a ref, so scrolling into view never restarts a reel that already landed.
+  const still = useRef(reduced);
+  useLayoutEffect(() => { still.current = reduced; });
   useLayoutEffect(() => {
-    const measured = sizer.current?.getBoundingClientRect().width ?? 0;
     const last = reel.strip.length - 1;
-    if (reduced) {
-      pos.jump(last);
-      width.jump(measured);
-      return;
-    }
+    if (still.current) { pos.jump(last); return; }
     pos.jump(reel.from);
     const spin = animate(pos, last, { duration: last === 0 ? .2 : reel.time, ease: [...LANDING] });
-    if (reel.grow) width.jump(0);
-    if (width.get() === "auto") { width.jump(measured); return () => spin.stop(); }
-    const size = animate(width, measured, { type: "spring", visualDuration: Math.min(reel.time, .6), bounce: 0 });
-    return () => { spin.stop(); size.stop(); };
-  }, [reel, pos, width, reduced]);
+    return () => spin.stop();
+  }, [reel, pos]);
 
-  useLayoutEffect(() => {
-    if (isPresent) return;
-    if (reduced) { safeToRemove(); return; }
-    const exit = animate(width, 0, { type: "spring", visualDuration: .35, bounce: 0, onComplete: safeToRemove });
-    return () => exit.stop();
-  }, [isPresent, safeToRemove, width, reduced]);
-
-  return <motion.span className={styles.slot} style={{ width }} data-exiting={isPresent ? undefined : ""}>
-    <span ref={sizer} className={styles.sizer}>{char === " " ? "\u00a0" : char}</span>
+  return <span className={styles.slot}>
+    <span className={styles.sizer}>{char === " " ? "\u00a0" : char}</span>
     <span className={styles.window}>
-      <motion.span className={styles.strip} style={{ transform: y, filter: blur }}>
+      <motion.span className={styles.strip} style={{ transform: y }}>
         {reel.strip.map((cell, i) => <span key={i} className={styles.cell}>{cell === " " ? "\u00a0" : cell}</span>)}
       </motion.span>
     </span>
-  </motion.span>;
+  </span>;
 }
 
 export function SlotText({ value, format, duration = .9, stagger = .07, spins = 1, align, announce = false, className, style }: SlotTextProps) {
-  const reduced = useReducedFlag();
+  const root = useRef<HTMLSpanElement>(null);
+  const inView = useInView(root);
+  const reduced = useReducedFlag() || !inView;
   const text = typeof value === "number" ? (format ? format(value) : value.toLocaleString("en-US")) : value;
   const fromEnd = (align ?? (typeof value === "number" ? "end" : "start")) === "end";
   const chars = Array.from(text);
@@ -160,11 +145,10 @@ export function SlotText({ value, format, duration = .9, stagger = .07, spins = 
     setTrend({ value, rising: typeof value === "number" && typeof trend.value === "number" ? value >= trend.value : true });
   }
 
-  return <span className={[styles.root, className].filter(Boolean).join(" ")} style={style}>
+  return <span ref={root} className={[styles.root, className].filter(Boolean).join(" ")} style={style}>
     <span className={styles.srOnly} aria-live={announce ? "polite" : undefined}>{text}</span>
     <span className={styles.reels} aria-hidden="true">
-      <AnimatePresence initial={false}>
-        {chars.map((char, i) => <Reel
+      {chars.map((char, i) => <Reel
           key={keyOf(i)}
           char={char}
           order={i}
@@ -175,7 +159,6 @@ export function SlotText({ value, format, duration = .9, stagger = .07, spins = 
           spins={spins}
           reduced={reduced}
         />)}
-      </AnimatePresence>
     </span>
   </span>;
 }

@@ -1,12 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref } from "react";
-import { AnimatePresence, animate, motion, useInView, useMotionValue, useMotionValueEvent, useReducedMotion, useSpring, useTransform, type MotionValue } from "motion/react";
-import { motionTokens } from "@/lib/motion-tokens";
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref } from "react";
 import styles from "./line-chart.module.css";
 
 export interface LineChartSeries {
-  /** Stable identity. A series keeps its line across data changes, so switching ranges morphs the path instead of redrawing it. */
+  /** Stable identity. A series keeps its line and legend toggle across data changes. */
   key: string;
   /** Name in the legend, the tooltip, and the data table. */
   label: string;
@@ -64,16 +62,6 @@ export interface LineChartProps {
 }
 
 type Point = [x: number, value: number];
-type Track = { shape: Point[]; presence: number; fade: { stop: () => void } | null };
-
-const { spring, duration, ease } = motionTokens;
-/** Motion drops inherited velocity on time-defined springs, so values that retarget mid-flight run the same springs written as stiffness and damping. */
-const physical = ({ visualDuration, bounce }: { visualDuration: number; bounce: number }, restDelta = .001) => { const root = (2 * Math.PI) / (visualDuration * 1.2); return { type: "spring" as const, stiffness: root * root, damping: 2 * (1 - bounce) * root, restDelta, restSpeed: restDelta * 2 }; };
-const settle = physical(spring.smooth);
-const glide = physical(spring.snappy, .0001);
-const follow = { stiffness: glide.stiffness, damping: glide.damping, restDelta: .01 };
-const draw = { duration: duration.considered * 1.75, ease: [...ease.inOut] } as const;
-const fadeFast = { duration: duration.instant, ease: [...ease.standard] } as const;
 
 /** Room above the top gridline, and the gap between the crosshair and its tooltip. */
 const TOP = 12, GAP = 14;
@@ -134,36 +122,6 @@ function valueAt(shape: Point[], x: number) {
   return x1 === x0 ? y1 : y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
 }
 
-/** Tracks are mutable animation state read by the painter, never by render. */
-const update = (track: Track, patch: Partial<Track>) => Object.assign(track, patch);
-
-const grid = Array.from({ length: 241 }, (_, index) => index / 240);
-
-const subscribeNothing = () => () => {};
-/** Reduced motion is only known in the browser, so the first client render matches the server before it takes effect. */
-function useReducedMotionSafe() {
-  const hydrated = useSyncExternalStore(subscribeNothing, () => true, () => false);
-  return !!useReducedMotion() && hydrated;
-}
-
-type Scale = { min: MotionValue<number>; max: MotionValue<number> };
-function useRowY(value: number, scale: Scale, height: number) {
-  return useTransform(() => { const span = scale.max.get() - scale.min.get() || 1; return Math.round(TOP + (1 - (value - scale.min.get()) / span) * (height - TOP)) + .5; });
-}
-
-/** A gridline rides the scale, so a taller range slides it down while new rows fade in above. */
-function Gridline({ value, scale, height }: { value: number; scale: Scale; height: number }) {
-  const y = useRowY(value, scale, height);
-  return <motion.line className={styles.grid} x1={0} x2="100%" y1={y} y2={y} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: fadeFast }} transition={{ duration: duration.standard, ease: [...ease.standard] }} />;
-}
-
-function TickLabel({ value, scale, height, format }: { value: number; scale: Scale; height: number; format: (value: number) => string }) {
-  const y = useRowY(value, scale, height);
-  return <motion.span className={styles.tick} style={{ y }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: fadeFast }} transition={{ duration: duration.standard, ease: [...ease.standard] }}>
-    <span className={styles.tickText}>{format(value)}</span>
-  </motion.span>;
-}
-
 /** Axis labels that fit: at most one per 76 pixels, counted back from the latest so the newest date always shows. */
 function axisPicks(data: LineChartDatum[], width: number) {
   const labeled = data.flatMap((item, index) => item.axisLabel ? [index] : []);
@@ -173,20 +131,16 @@ function axisPicks(data: LineChartDatum[], width: number) {
   return labeled.reverse().filter((_, rank) => rank % stride === 0).reverse();
 }
 
+/**
+ * Fork (MOTION.md): no motion. No draw-in on view, no path morph or scale spring on a range change, no flatten when a
+ * series is hidden (it fades in CSS), and the crosshair and tooltip move at once. Paths are rebuilt only when the data,
+ * the scale or the plot size changes.
+ */
 export function LineChart({ data, series, label, unit = "", height = 220, formatValue, formatTick = value => compact.format(value), hiddenSeries, defaultHiddenSeries, onHiddenSeriesChange, onActiveChange, loading = false, emptyLabel = "No data for this range", legend, categoryLabel = "Date", curve = "smooth", ref, className }: LineChartProps) {
-  const reduced = useReducedMotionSafe();
   const figure = useRef<HTMLElement>(null);
   const plot = useRef<HTMLDivElement>(null);
   const tip = useRef<HTMLDivElement>(null);
-  const clip = useRef<SVGRectElement>(null);
-  const crosshair = useRef<SVGLineElement>(null);
-  const lines = useRef(new Map<string, SVGPathElement>());
-  const areas = useRef(new Map<string, SVGPathElement>());
-  const dots = useRef(new Map<string, SVGCircleElement>());
-  const groups = useRef(new Map<string, SVGGElement>());
   useImperativeHandle(ref, () => figure.current as HTMLElement);
-  const inView = useInView(figure, { once: true, amount: .3 });
-  const uid = `line${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const last = data.length - 1;
   const empty = data.length === 0;
 
@@ -207,9 +161,9 @@ export function LineChart({ data, series, label, unit = "", height = 220, format
   let low = Infinity, high = -Infinity;
   for (const line of visible) for (const item of data) { const value = item.values[line.key] ?? 0; low = Math.min(low, value); high = Math.max(high, value); }
   const range = Number.isFinite(low) ? niceScale(low, high) : null;
+  // With every series hidden, the last scale stays so the gridlines do not jump.
   const [steady, setSteady] = useState(() => range ?? niceScale(0, 100));
-  if (range && (range.min !== steady.min || range.max !== steady.max)) setSteady(range);
-  const scale = { min: useMotionValue(steady.min), max: useMotionValue(steady.max) };
+  if (range && (range.min !== steady.min || range.max !== steady.max || range.ticks.join() !== steady.ticks.join())) setSteady(range);
 
   // Scrubbing: a new range lets go of the crosshair.
   const [active, setActive] = useState<number | null>(null);
@@ -218,130 +172,44 @@ export function LineChart({ data, series, label, unit = "", height = 220, format
   const index = active === null || empty ? null : Math.min(active, last);
   const scrubbing = index !== null;
 
-  const width = useRef(0);
+  // The plot draws in its own pixels: measure the width and follow resizes.
   const [plotWidth, setPlotWidth] = useState(0);
-  const tipSize = useRef({ w: 0, h: 0 });
-  const tracks = useRef(new Map<string, Track>());
-  const drawn = useMotionValue(0);
-  const cursor = useMotionValue(1);
-  const tipTargetX = useMotionValue(0), tipTargetY = useMotionValue(0);
-  const tipSpringX = useSpring(tipTargetX, follow), tipSpringY = useSpring(tipTargetY, follow);
-  const live = useRef({ series, hidden });
-  useLayoutEffect(() => { live.current = { series, hidden }; });
-
-  // One writer for every drawn attribute: morphs, toggles, the scale, the crosshair, and the measured size all repaint through here.
-  const paint = useCallback(() => {
-    const w = width.current;
-    if (!w) return;
-    const lo = scale.min.get(), span = scale.max.get() - lo || 1;
-    const toY = (value: number) => TOP + (1 - (value - lo) / span) * (height - TOP);
-    const at = cursor.get();
-    const dotYs: number[] = [];
-    for (const line of live.current.series) {
-      const track = tracks.current.get(line.key);
-      if (!track) continue;
-      const p = track.presence;
-      const y = (value: number) => toY(lo + (value - lo) * p);
-      const path = track.shape.length ? `M${track.shape.map(([x, value]) => `${(x * w).toFixed(1)},${y(value).toFixed(1)}`).join("L")}` : "";
-      lines.current.get(line.key)?.setAttribute("d", path);
-      areas.current.get(line.key)?.setAttribute("d", path ? `${path}L${w},${height}L0,${height}Z` : "");
-      const group = groups.current.get(line.key);
-      if (group) group.style.opacity = String(p);
-      const dot = dots.current.get(line.key);
-      if (dot && track.shape.length) {
-        const cy = y(valueAt(track.shape, at));
-        dot.setAttribute("cx", (at * w).toFixed(1));
-        dot.setAttribute("cy", cy.toFixed(1));
-        if (p > .5) dotYs.push(cy);
-      }
-    }
-    clip.current?.setAttribute("width", String(drawn.get() * (w + 16)));
-    const cx = Math.round(at * w) + .5;
-    crosshair.current?.setAttribute("x1", String(cx));
-    crosshair.current?.setAttribute("x2", String(cx));
-    // The tooltip sits beside the crosshair, flips sides before it would leave the plot, and centres on the points it describes.
-    const { w: tw, h: th } = tipSize.current;
-    let x = cx + GAP;
-    if (x + tw > w) x = cx - GAP - tw;
-    tipTargetX.set(clamp(x, 0, Math.max(0, w - tw)));
-    const middle = dotYs.length ? dotYs.reduce((sum, value) => sum + value, 0) / dotYs.length : height / 2;
-    tipTargetY.set(clamp(middle - th / 2, 0, Math.max(0, height - th)));
-  }, [cursor, drawn, height, scale.max, scale.min, tipTargetX, tipTargetY]);
-  useMotionValueEvent(cursor, "change", paint);
-  useMotionValueEvent(drawn, "change", paint);
-  useMotionValueEvent(scale.min, "change", paint);
-  useMotionValueEvent(scale.max, "change", paint);
-  useLayoutEffect(paint);
-
-  // The plot draws in its own pixels: measure the width, follow resizes, and size the tooltip for its flip.
   useLayoutEffect(() => {
-    const node = plot.current, bubble = tip.current;
+    const node = plot.current;
     if (!node) return;
-    const read = () => { width.current = node.clientWidth; setPlotWidth(node.clientWidth); if (bubble) tipSize.current = { w: bubble.offsetWidth, h: bubble.offsetHeight }; paint(); };
+    const read = () => setPlotWidth(node.clientWidth);
     read();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(read);
     observer.observe(node);
-    if (bubble) observer.observe(bubble);
     return () => observer.disconnect();
-  }, [paint]);
+  }, []);
 
-  // New data morphs every line from the shape on screen, sampled on shared x positions so a range that gains or loses points still flows.
-  const morph = useRef<{ stop: () => void } | null>(null);
-  useEffect(() => {
-    const moves: { track: Track; xs: number[]; from: number[]; to: number[]; target: Point[] }[] = [];
-    for (const [key, target] of targets) {
-      const track = tracks.current.get(key);
-      if (!track) { tracks.current.set(key, { shape: target, presence: live.current.hidden.includes(key) ? 0 : 1, fade: null }); continue; }
-      if (!track.shape.length || !target.length || reduced) { update(track, { shape: target }); continue; }
-      const xs = [...new Set([...grid, ...target.map(([x]) => x)])].sort((a, b) => a - b);
-      moves.push({ track, xs, from: xs.map(x => valueAt(track.shape, x)), to: xs.map(x => valueAt(target, x)), target });
-    }
-    morph.current?.stop();
-    if (!moves.length) { paint(); return; }
-    morph.current = animate(0, 1, { ...settle, restDelta: .0005, onUpdate: progress => { for (const move of moves) update(move.track, { shape: move.xs.map((x, at): Point => [x, move.from[at]! + (move.to[at]! - move.from[at]!) * progress]) }); paint(); }, onComplete: () => { for (const move of moves) update(move.track, { shape: move.target }); paint(); } });
-    return () => morph.current?.stop();
-  }, [paint, reduced, targets]);
+  const span = steady.max - steady.min || 1;
+  const toY = (value: number) => TOP + (1 - (value - steady.min) / span) * (height - TOP);
+  const rowY = (value: number) => Math.round(toY(value)) + .5;
+  const paths = useMemo(() => {
+    const result = new Map<string, string>();
+    if (!plotWidth) return result;
+    const y = (value: number) => TOP + (1 - (value - steady.min) / span) * (height - TOP);
+    for (const [key, shape] of targets) result.set(key, shape.length ? `M${shape.map(([x, value]) => `${(x * plotWidth).toFixed(1)},${y(value).toFixed(1)}`).join("L")}` : "");
+    return result;
+  }, [height, plotWidth, span, steady.min, targets]);
+  const at = index === null ? 1 : last > 0 ? index / last : .5;
+  const dotX = at * plotWidth, cx = Math.round(dotX) + .5;
+  const dotYs = new Map(series.map(line => [line.key, toY(valueAt(targets.get(line.key) ?? [], at))]));
 
-  // A hidden series flattens into the baseline as it fades; the ones that stay rescale around it.
-  const hiddenKey = hidden.join("|");
-  useEffect(() => {
-    for (const [key, track] of tracks.current) {
-      const to = hidden.includes(key) ? 0 : 1;
-      if (track.presence === to) continue;
-      track.fade?.stop();
-      if (reduced) { update(track, { presence: to }); continue; }
-      update(track, { fade: animate(track.presence, to, { ...settle, onUpdate: value => { update(track, { presence: value }); paint(); } }) });
-    }
-    paint();
-  }, [hiddenKey, paint, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (reduced) { scale.min.jump(steady.min); scale.max.jump(steady.max); return; }
-    const controls = [animate(scale.min, steady.min, settle), animate(scale.max, steady.max, settle)];
-    return () => controls.forEach(control => control.stop());
-  }, [reduced, scale.max, scale.min, steady]);
-
-  // The lines draw left to right the first time the chart is seen with data.
-  useEffect(() => {
-    if (empty) return;
-    if (reduced) { drawn.jump(1); return; }
-    if (!inView || drawn.get() >= 1) return;
-    const controls = animate(drawn, 1, draw);
-    return () => controls.stop();
-  }, [drawn, empty, inView, reduced]);
-
-  // The crosshair appears on the first scrubbed point and glides between the ones after it; the tooltip follows on its own spring.
-  const wasScrubbing = useRef(false);
-  useEffect(() => {
-    if (index === null) { wasScrubbing.current = false; return; }
-    const to = last > 0 ? index / last : .5;
-    if (reduced || !wasScrubbing.current) { cursor.jump(to); tipSpringX.jump(tipTargetX.get()); tipSpringY.jump(tipTargetY.get()); }
-    wasScrubbing.current = true;
-    if (reduced) return;
-    const controls = animate(cursor, to, glide);
-    return () => controls.stop();
-  }, [cursor, index, last, reduced, tipSpringX, tipSpringY, tipTargetX, tipTargetY]);
+  // The tooltip sits beside the crosshair, flips sides before it would leave the plot, and centres on the points it describes. It moves at once.
+  useLayoutEffect(() => {
+    const bubble = tip.current;
+    if (!bubble || !plotWidth) return;
+    const tw = bubble.offsetWidth, th = bubble.offsetHeight;
+    let x = cx + GAP;
+    if (x + tw > plotWidth) x = cx - GAP - tw;
+    const ys = visible.map(line => dotYs.get(line.key) ?? height / 2);
+    const middle = ys.length ? ys.reduce((sum, value) => sum + value, 0) / ys.length : height / 2;
+    bubble.style.transform = `translate(${clamp(x, 0, Math.max(0, plotWidth - tw))}px, ${clamp(middle - th / 2, 0, Math.max(0, height - th))}px)`;
+  });
 
   const onActive = useRef(onActiveChange);
   useLayoutEffect(() => { onActive.current = onActiveChange; });
@@ -373,7 +241,6 @@ export function LineChart({ data, series, label, unit = "", height = 220, format
   const summary = empty ? `${label}. ${emptyLabel}.` : `${label}, ${data[0]!.label} to ${data[last]!.label}. ${visible.map(line => `${line.label}, latest ${format(data[last]!.values[line.key] ?? 0, line)}`).join(". ")}.`;
   const picks = axisPicks(data, plotWidth);
   const allHidden = !empty && visible.length === 0;
-  const tipX = reduced ? tipTargetX : tipSpringX, tipY = reduced ? tipTargetY : tipSpringY;
 
   return <figure ref={figure} className={[styles.figure, className].filter(Boolean).join(" ")} aria-label={label} aria-busy={loading || undefined}>
     {showLegend && <div className={styles.legend} role="group" aria-label={`${label} series`}>
@@ -387,38 +254,33 @@ export function LineChart({ data, series, label, unit = "", height = 220, format
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={event => { if (event.pointerType !== "mouse") setActive(null); }} onPointerCancel={() => setActive(null)} onPointerLeave={event => { if (event.pointerType === "mouse") setActive(null); }} onKeyDown={onKeyDown} onBlur={() => setActive(null)}
         onFocus={event => { if (event.currentTarget.matches(":focus-visible") && !empty) setActive(current => current ?? last); }}>
         <svg className={styles.svg} width="100%" height={height} aria-hidden="true" focusable="false">
-          <defs><clipPath id={`${uid}-draw`} clipPathUnits="userSpaceOnUse"><rect ref={clip} x={-8} y={-16} width={0} height={height + 32} /></clipPath></defs>
-          <AnimatePresence initial={false}>{steady.ticks.slice(1).map(value => <Gridline key={value} value={value} scale={scale} height={height} />)}</AnimatePresence>
+          {steady.ticks.slice(1).map(value => <line key={value} className={styles.grid} x1={0} x2="100%" y1={rowY(value)} y2={rowY(value)} />)}
           <line className={styles.baseline} x1={0} x2="100%" y1={height - .5} y2={height - .5} />
-          <line ref={crosshair} className={styles.crosshair} y1={TOP - 4} y2={height} />
-          <g className={styles.series} clipPath={`url(#${uid}-draw)`}>
-            {series.map((line, at) => <g key={line.key} ref={node => { if (node) groups.current.set(line.key, node); else groups.current.delete(line.key); }} style={{ "--series": colorOf(line, at) } as CSSProperties}>
-              {(line.area ?? at === 0) && <path ref={node => { if (node) areas.current.set(line.key, node); else areas.current.delete(line.key); }} className={styles.area} />}
-              <path ref={node => { if (node) lines.current.set(line.key, node); else lines.current.delete(line.key); }} className={styles.line} data-dashed={line.dashed || undefined} />
-            </g>)}
+          <line className={styles.crosshair} x1={cx} x2={cx} y1={TOP - 4} y2={height} />
+          <g className={styles.series}>
+            {series.map((line, at) => { const d = paths.get(line.key) ?? ""; return <g key={line.key} className={styles.seriesLine} data-hidden={hidden.includes(line.key) || undefined} style={{ "--series": colorOf(line, at) } as CSSProperties}>
+              {(line.area ?? at === 0) && <path className={styles.area} d={d ? `${d}L${plotWidth},${height}L0,${height}Z` : ""} />}
+              <path className={styles.line} data-dashed={line.dashed || undefined} d={d} />
+            </g>; })}
           </g>
-          {series.map((line, at) => <circle key={line.key} ref={node => { if (node) dots.current.set(line.key, node); else dots.current.delete(line.key); }} className={styles.dot} r={4} data-hidden={hidden.includes(line.key) || undefined} style={{ "--series": colorOf(line, at) } as CSSProperties} />)}
+          {!empty && plotWidth > 0 && series.map((line, at) => <circle key={line.key} className={styles.dot} r={4} cx={dotX.toFixed(1)} cy={(dotYs.get(line.key) ?? 0).toFixed(1)} data-hidden={hidden.includes(line.key) || undefined} style={{ "--series": colorOf(line, at) } as CSSProperties} />)}
         </svg>
-        <motion.div ref={tip} className={styles.tooltip} style={{ x: tipX, y: tipY }} aria-hidden="true">
+        <div ref={tip} className={styles.tooltip} aria-hidden="true">
           <p className={styles.tipTitle}>{(reading ?? data[last])?.label ?? ""}</p>
           {visible.map(line => <p key={line.key} className={styles.tipRow} style={{ "--series": colorOf(line, series.indexOf(line)) } as CSSProperties}>
             <span className={styles.tipSwatch} data-dashed={line.dashed || undefined} />
             <span className={styles.tipName}>{line.label}</span>
             <span className={styles.tipValue}>{format((reading ?? data[last])?.values[line.key] ?? 0, line)}</span>
           </p>)}
-        </motion.div>
-        <AnimatePresence initial={false}>
-          {(empty || allHidden) && !loading && <motion.p key={empty ? "empty" : "hidden"} className={styles.message} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: fadeFast }}>{empty ? emptyLabel : "Choose a series to show"}</motion.p>}
-          {loading && empty && <motion.span key="skeleton" className={styles.skeleton} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: fadeFast }} aria-hidden="true" />}
-        </AnimatePresence>
+        </div>
+        {(empty || allHidden) && !loading && <p key={empty ? "empty" : "hidden"} className={styles.message}>{empty ? emptyLabel : "Choose a series to show"}</p>}
+        {loading && empty && <span className={styles.skeleton} aria-hidden="true" />}
       </div>
       <div className={styles.gutter} aria-hidden="true">
-        <AnimatePresence initial={false}>{steady.ticks.map(value => <TickLabel key={value} value={value} scale={scale} height={height} format={formatTick} />)}</AnimatePresence>
+        {steady.ticks.map(value => <span key={value} className={styles.tick} style={{ transform: `translateY(${rowY(value)}px)` }}><span className={styles.tickText}>{formatTick(value)}</span></span>)}
       </div>
       <div className={styles.axis} aria-hidden="true">
-        <AnimatePresence initial={false}>
-          {picks.map(at => { const share = last > 0 ? at / last : .5; return <motion.span key={`${data[at]!.key}:${data[at]!.axisLabel}`} className={styles.axisLabel} style={{ left: `${share * 100}%`, translateX: `${-share * 100}%` }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: fadeFast }} transition={{ duration: duration.standard, ease: [...ease.standard] }}>{data[at]!.axisLabel}</motion.span>; })}
-        </AnimatePresence>
+        {picks.map(at => { const share = last > 0 ? at / last : .5; return <span key={`${data[at]!.key}:${data[at]!.axisLabel}`} className={styles.axisLabel} style={{ left: `${share * 100}%`, transform: `translateX(${-share * 100}%)` }}>{data[at]!.axisLabel}</span>; })}
       </div>
     </div>
     <p className={styles.srOnly}>{summary}</p>

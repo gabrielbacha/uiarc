@@ -1,12 +1,10 @@
 "use client";
 
-import { useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type Ref } from "react";
-import { AnimatePresence, motion, useInView, useMotionValue, useReducedMotion, useSpring } from "motion/react";
-import { motionTokens } from "@/lib/motion-tokens";
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type Ref } from "react";
 import styles from "./slope-chart.module.css";
 
 export interface SlopeItem {
-  /** Stable identity. An item keeps its line across datasets, so switching morphs it. */
+  /** Stable identity. An item keeps its line and focus across datasets. */
   key: string;
   /** Name beside the start value, in the tooltip, and in the table. */
   label: string;
@@ -44,17 +42,9 @@ export interface SlopeChartProps {
 
 type Row = { item: SlopeItem; y0: number; y1: number; l0: number; l1: number; rank0: number; rank1: number; order: number };
 
-const { spring } = motionTokens;
-const follow = { stiffness: 480, damping: 42, restDelta: .01 };
 const LABEL_GAP = 20, PAD = 14, HEAD = 28;
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 const grouped = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
-
-const subscribeNothing = () => () => {};
-function useReducedMotionSafe() {
-  const hydrated = useSyncExternalStore(subscribeNothing, () => true, () => false);
-  return !!useReducedMotion() && hydrated;
-}
 
 /** Moves labels apart just enough to stop overlaps: touching labels form a group centred on where its members want to be. */
 function spread(wanted: number[], gap: number, low: number, high: number): number[] {
@@ -78,26 +68,25 @@ function spread(wanted: number[], gap: number, low: number, high: number): numbe
   return out;
 }
 
-/** Rank change arrow: up, down, or level. The number rolls in when it changes. */
-function Rank({ move, reduced }: { move: number; reduced: boolean }) {
+/** Rank change arrow: up, down, or level. The number changes at once. */
+function Rank({ move }: { move: number }) {
   const text = move === 0 ? "=" : `${Math.abs(move)}`;
   return <span className={styles.rank} data-move={move > 0 ? "up" : move < 0 ? "down" : "level"} aria-hidden="true">
     {move !== 0 && <svg width="8" height="8" viewBox="0 0 8 8"><path d={move > 0 ? "M4 7V1M1.5 3.5 4 1l2.5 2.5" : "M4 1v6M1.5 4.5 4 7l2.5-2.5"} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>}
-    <span className={styles.rankSwap}>
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span key={text} initial={reduced ? { opacity: 0 } : { opacity: 0, y: move >= 0 ? 6 : -6 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? { opacity: 0 } : { opacity: 0, y: move >= 0 ? -6 : 6 }} transition={reduced ? { duration: 0 } : spring.snappy}>{text}</motion.span>
-      </AnimatePresence>
-    </span>
+    <span className={styles.rankSwap}>{text}</span>
   </span>;
 }
 
+/**
+ * Fork (MOTION.md): no motion. Lines no longer draw in and dots no longer pop in on view, a new dataset moves lines and
+ * labels at once instead of springing, and rank numbers no longer roll. The geometry is recomputed only when the data or
+ * the size changes; the tooltip moves at once.
+ */
 export function SlopeChart({ data, label, startLabel, endLabel, formatValue, formatChange, height, highlightKey = null, activeKey, onActiveChange, ranks = true, emptyLabel = "No data", ref, className }: SlopeChartProps) {
-  const reduced = useReducedMotionSafe();
   const figure = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const tip = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => figure.current as HTMLElement);
-  const inView = useInView(figure, { once: true, amount: .3 });
   const empty = data.length === 0;
   const plotHeight = height ?? Math.max(200, data.length * 44);
 
@@ -117,28 +106,29 @@ export function SlopeChart({ data, label, startLabel, endLabel, formatValue, for
   const x0 = leftRoom, x1 = Math.max(x0 + 40, width - rightRoom);
 
   // One shared value axis for both columns, padded so dots never touch the edges.
-  const values = data.flatMap(item => [item.start, item.end]);
-  let lo = Math.min(...values), hi = Math.max(...values);
-  if (!Number.isFinite(lo)) { lo = 0; hi = 1; }
-  if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
-  const yOf = (value: number) => PAD + (1 - (value - lo) / (hi - lo)) * (plotHeight - PAD * 2);
-  const rankOf = (field: "start" | "end") => { const sorted = [...data].sort((a, b) => b[field] - a[field]); return (item: SlopeItem) => sorted.indexOf(item) + 1; };
-  const r0 = rankOf("start"), r1 = rankOf("end");
-  const l0 = spread(data.map(item => yOf(item.start)), LABEL_GAP, 8, plotHeight - 8);
-  const l1 = spread(data.map(item => yOf(item.end)), LABEL_GAP, 8, plotHeight - 8);
-  const rows: Row[] = data.map((item, i) => ({ item, y0: yOf(item.start), y1: yOf(item.end), l0: l0[i]!, l1: l1[i]!, rank0: r0(item), rank1: r1(item), order: 0 }));
-  const byEnd = [...rows].sort((a, b) => a.rank1 - b.rank1);
-  byEnd.forEach((row, k) => { row.order = k; });
+  const signature = data.map(item => `${item.key}:${item.start}:${item.end}`).join("|");
+  const { rows, byEnd } = useMemo(() => {
+    const values = data.flatMap(item => [item.start, item.end]);
+    let lo = Math.min(...values), hi = Math.max(...values);
+    if (!Number.isFinite(lo)) { lo = 0; hi = 1; }
+    if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+    const yOf = (value: number) => PAD + (1 - (value - lo) / (hi - lo)) * (plotHeight - PAD * 2);
+    const rankOf = (field: "start" | "end") => { const sorted = [...data].sort((a, b) => b[field] - a[field]); return (item: SlopeItem) => sorted.indexOf(item) + 1; };
+    const r0 = rankOf("start"), r1 = rankOf("end");
+    const l0 = spread(data.map(item => yOf(item.start)), LABEL_GAP, 8, plotHeight - 8);
+    const l1 = spread(data.map(item => yOf(item.end)), LABEL_GAP, 8, plotHeight - 8);
+    const rows: Row[] = data.map((item, i) => ({ item, y0: yOf(item.start), y1: yOf(item.end), l0: l0[i]!, l1: l1[i]!, rank0: r0(item), rank1: r1(item), order: 0 }));
+    const byEnd = [...rows].sort((a, b) => a.rank1 - b.rank1);
+    byEnd.forEach((row, k) => { row.order = k; });
+    return { rows, byEnd };
+  }, [signature, plotHeight]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [ownActive, setOwnActive] = useState<string | null>(null);
   const wanted = activeKey !== undefined ? activeKey : ownActive;
   const active = wanted && data.some(item => item.key === wanted) ? wanted : null;
   const setActive = (key: string | null) => { if (activeKey === undefined) setOwnActive(key); if (key !== active) onActiveChange?.(key); };
 
-  // The tooltip glides to the middle of the line in focus and stays inside the chart.
-  const tipX = useMotionValue(0), tipY = useMotionValue(0);
-  const tipSpringX = useSpring(tipX, follow), tipSpringY = useSpring(tipY, follow);
-  const wasShown = useRef(false);
+  // The tooltip sits at the middle of the line in focus, at once, and stays inside the chart.
   const activeRow = rows.find(row => row.item.key === active) ?? null;
   // The tooltip keeps the last item's content while it fades out, so it never collapses to an empty box mid-fade.
   const [shownKey, setShownKey] = useState<string | null>(null);
@@ -146,15 +136,13 @@ export function SlopeChart({ data, label, startLabel, endLabel, formatValue, for
   const tipRow = activeRow ?? rows.find(row => row.item.key === shownKey) ?? null;
   useLayoutEffect(() => {
     const bubble = tip.current;
-    if (!activeRow || !bubble || !width) { wasShown.current = false; return; }
+    if (!activeRow || !bubble || !width) return;
     const tw = bubble.offsetWidth, th = bubble.offsetHeight;
     const mid = (activeRow.y0 + activeRow.y1) / 2, cx = (x0 + x1) / 2;
     const above = mid - th - 16 >= 0;
     const left = clamp(cx - tw / 2, 0, Math.max(0, width - tw));
     const top = clamp(HEAD + (above ? mid - th - 16 : mid + 16), 0, Math.max(0, plotHeight + HEAD - th));
-    tipX.set(left); tipY.set(top);
-    if (!wasShown.current || reduced) { tipSpringX.jump(left); tipSpringY.jump(top); }
-    wasShown.current = true;
+    bubble.style.transform = `translate(${left}px, ${top}px)`;
   });
 
   // The line nearest the pointer, measured at the pointer's position along the plot.
@@ -188,8 +176,6 @@ export function SlopeChart({ data, label, startLabel, endLabel, formatValue, for
   const rankText = (row: Row) => row.rank0 === row.rank1 ? "same rank" : row.rank1 < row.rank0 ? `up ${row.rank0 - row.rank1} to rank ${row.rank1}` : `down ${row.rank1 - row.rank0} to rank ${row.rank1}`;
   const announce = activeRow ? `${activeRow.item.label}, ${startLabel} ${format(activeRow.item.start)}, ${endLabel} ${format(activeRow.item.end)}, ${change(activeRow.item)}, ${rankText(activeRow)}` : "";
   const summary = empty ? `${label}. ${emptyLabel}.` : `${label}, ${startLabel} to ${endLabel}. ${byEnd.map(row => `${row.item.label} ${format(row.item.start)} to ${format(row.item.end)}`).join(", ")}.`;
-  const settle = reduced ? { duration: 0 } : spring.morph;
-  const drawn = inView || reduced;
 
   return <figure ref={figure} className={[styles.figure, className].filter(Boolean).join(" ")} aria-label={label}>
     <div ref={stage} className={styles.stage} data-narrow={narrow || undefined} data-active={active ? true : undefined}
@@ -206,41 +192,38 @@ export function SlopeChart({ data, label, startLabel, endLabel, formatValue, for
           <svg className={styles.svg} width={width} height={plotHeight} aria-hidden="true" focusable="false">
             <line className={styles.axis} x1={x0} x2={x0} y1={0} y2={plotHeight} />
             <line className={styles.axis} x1={x1} x2={x1} y1={0} y2={plotHeight} />
-            {rows.map((row, i) => {
+            {rows.map(row => {
               const key = row.item.key, on = active === key, accent = highlightKey === key;
-              const delay = reduced ? 0 : i * .05;
               return <g key={key} className={styles.item} data-on={on || undefined} data-accent={accent || undefined} data-dim={(active !== null && !on) || undefined}>
-                <motion.path className={styles.leader} initial={false} animate={{ d: `M${x0 - 6},${row.l0}L${x0 - 1},${row.y0}` }} transition={settle} />
-                <motion.path className={styles.leader} initial={false} animate={{ d: `M${x1 + 6},${row.l1}L${x1 + 1},${row.y1}` }} transition={settle} />
-                <motion.line className={styles.line} x1={x0} x2={x1} initial={reduced ? false : { y1: row.y0, y2: row.y1, pathLength: 0 }} animate={{ y1: row.y0, y2: row.y1, pathLength: drawn ? 1 : 0 }}
-                  transition={{ y1: settle, y2: settle, pathLength: reduced ? { duration: 0 } : { duration: .7, ease: motionTokens.ease.inOut, delay: .1 + delay } }} />
-                <motion.circle className={styles.dot} cx={x0} r={4} initial={reduced ? false : { cy: row.y0, scale: 0 }} animate={{ cy: row.y0, scale: drawn ? 1 : 0 }} transition={{ cy: settle, scale: reduced ? { duration: 0 } : { ...spring.snappy, delay } }} />
-                <motion.circle className={styles.dot} cx={x1} r={4} initial={reduced ? false : { cy: row.y1, scale: 0 }} animate={{ cy: row.y1, scale: drawn ? 1 : 0 }} transition={{ cy: settle, scale: reduced ? { duration: 0 } : { ...spring.snappy, delay: .7 + delay } }} />
+                <path className={styles.leader} d={`M${x0 - 6},${row.l0}L${x0 - 1},${row.y0}`} />
+                <path className={styles.leader} d={`M${x1 + 6},${row.l1}L${x1 + 1},${row.y1}`} />
+                <line className={styles.line} x1={x0} x2={x1} y1={row.y0} y2={row.y1} />
+                <circle className={styles.dot} cx={x0} cy={row.y0} r={4} />
+                <circle className={styles.dot} cx={x1} cy={row.y1} r={4} />
               </g>;
             })}
           </svg>
-          {rows.map((row, i) => {
+          {rows.map(row => {
             const key = row.item.key, on = active === key, accent = highlightKey === key;
-            const delay = reduced ? 0 : i * .05;
             return <div key={key} className={styles.labels} data-on={on || undefined} data-accent={accent || undefined} data-dim={(active !== null && !on) || undefined} aria-hidden="true">
-              <motion.span className={styles.start} style={{ right: width - x0 + 10, maxWidth: x0 - 10 }} initial={reduced ? false : { y: row.l0, opacity: 0 }} animate={{ y: row.l0, opacity: drawn ? 1 : 0 }} transition={{ y: settle, opacity: { duration: .3, delay } }}>
+              <span className={styles.start} style={{ right: width - x0 + 10, maxWidth: x0 - 10, transform: `translateY(${row.l0}px)` }}>
                 <span className={styles.name}>{row.item.label}</span>
                 <span className={styles.value}>{format(row.item.start)}</span>
-              </motion.span>
-              <motion.span className={styles.end} style={{ left: x1 + 10 }} initial={reduced ? false : { y: row.l1, opacity: 0 }} animate={{ y: row.l1, opacity: drawn ? 1 : 0 }} transition={{ y: settle, opacity: { duration: .3, delay: .7 + delay } }}>
+              </span>
+              <span className={styles.end} style={{ left: x1 + 10, transform: `translateY(${row.l1}px)` }}>
                 <span className={styles.value}>{format(row.item.end)}</span>
-                {ranks && <Rank move={row.rank0 - row.rank1} reduced={reduced} />}
-              </motion.span>
+                {ranks && <Rank move={row.rank0 - row.rank1} />}
+              </span>
             </div>;
           })}
         </div>
       </>}
-      <motion.div ref={tip} className={styles.tooltip} style={{ x: reduced ? tipX : tipSpringX, y: reduced ? tipY : tipSpringY }} aria-hidden="true">
+      <div ref={tip} className={styles.tooltip} aria-hidden="true">
         <p className={styles.tipTitle}>{tipRow?.item.label ?? ""}</p>
         <p className={styles.tipRow}><span className={styles.tipName}>{startLabel}</span><span className={styles.tipValue}>{tipRow ? format(tipRow.item.start) : ""}</span></p>
         <p className={styles.tipRow}><span className={styles.tipName}>{endLabel}</span><span className={styles.tipValue}>{tipRow ? format(tipRow.item.end) : ""}</span></p>
         <p className={styles.tipMeta}>{tipRow ? `${change(tipRow.item)}, ${rankText(tipRow)}` : ""}</p>
-      </motion.div>
+      </div>
       {empty && <p className={styles.message}>{emptyLabel}</p>}
     </div>
     <p className={styles.srOnly} aria-live="polite" aria-atomic="true">{announce}</p>

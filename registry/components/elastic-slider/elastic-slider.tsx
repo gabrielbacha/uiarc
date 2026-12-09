@@ -37,7 +37,7 @@ export interface ElasticSliderProps {
 
 type Drag = { pointer: number; grab: number; samples: { t: number; p: number }[]; detent: number | null; edge: number; type: string };
 
-const { spring, duration, blur } = motionTokens;
+const { spring, duration } = motionTokens;
 const enterEase = [...motionTokens.ease.enter] as [number, number, number, number];
 const exitEase = [...motionTokens.ease.standard] as [number, number, number, number];
 /** Motion drops velocity on time-defined springs, so anything a gesture hands off to runs the same spring written as stiffness and damping. */
@@ -52,10 +52,11 @@ const rubber = (distance: number, limit = STRETCH) => Math.sign(distance) * (1 -
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 const decimalsOf = (value: number) => (String(value).split(".")[1] ?? "").length;
 
-const bubbleIn = { opacity: 0, scale: .7, y: 6, filter: `blur(${blur.subtle}px)` };
-const bubbleRest = { opacity: 1, scale: 1, y: 0, filter: "blur(0px)", transitionEnd: { filter: "none" } };
-const bubbleOut = { opacity: 0, scale: .85, y: 4, filter: `blur(${blur.subtle}px)`, transition: { duration: duration.instant, ease: exitEase } };
-const bubbleEnter = { ...spring.snappy, opacity: { duration: duration.fast, ease: enterEase }, filter: { duration: duration.fast, ease: enterEase } };
+/** Fork (MOTION.md): the tag pops in and out with transform and opacity only; no blur filter. */
+const bubbleIn = { opacity: 0, scale: .7, y: 6 };
+const bubbleRest = { opacity: 1, scale: 1, y: 0 };
+const bubbleOut = { opacity: 0, scale: .85, y: 4, transition: { duration: duration.instant, ease: exitEase } };
+const bubbleEnter = { ...spring.snappy, opacity: { duration: duration.fast, ease: enterEase } };
 
 /**
  * A single value slider made of something that gives. The thumb swells under the finger, the track stretches like rubber past either
@@ -96,7 +97,8 @@ export function ElasticSlider({ label, value, defaultValue, onValueChange, onVal
   const press = useMotionValue(0);
   const shown = useTransform(() => pos.get() + lag.get());
   const thumbX = useTransform(shown, at => `${at - 100}%`);
-  const clipPath = useTransform(shown, at => `inset(0 ${(100 - clamp(at, 0, 100)).toFixed(3)}% 0 0 round 999px)`);
+  // Fork (MOTION.md): the fill slides inside the rounded, clipping track by transform instead of animating clip-path every frame.
+  const fillX = useTransform(shown, at => `${(clamp(at, 0, 100) - 100).toFixed(3)}%`);
   // Stretch: the track grows away from its anchored end and thins as it does, like a band pulled tight. A press thickens it a little.
   const scaleX = useTransform(over, px => 1 + Math.abs(px) / width.current);
   const originX = useTransform(over, px => px < 0 ? 1 : 0);
@@ -265,7 +267,7 @@ export function ElasticSlider({ label, value, defaultValue, onValueChange, onVal
       <div className={styles.control} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} onLostPointerCapture={onPointerEnd} onMouseDown={event => event.preventDefault()}>
         <div ref={trackRef} className={styles.rail}>
           <motion.div className={styles.track} style={{ scaleX, scaleY, originX }}>
-            <motion.div className={styles.fill} style={{ clipPath }} />
+            <motion.div className={styles.fill} style={{ x: fillX }} />
           </motion.div>
           {markList.filter(mark => mark.value > min && mark.value < max).map(mark => <span key={mark.value} ref={node => { if (node) tickRefs.current.set(mark.value, node); else tickRefs.current.delete(mark.value); }} className={styles.tick} data-on={mark.value <= current || undefined} style={{ left: `${pct(mark.value)}%` }} />)}
         </div>

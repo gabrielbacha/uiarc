@@ -44,12 +44,11 @@
 .message { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--text-muted); font-size: var(--text-sm); pointer-events: none; }
 
 .axis { position: relative; min-width: 0; }
-.axisLabel { position: absolute; top: 8px; color: var(--text-muted); font-size: var(--text-xs); line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; transition: opacity var(--duration-standard) var(--ease-standard); }
-/* New labels fade in while the stream morphs to a new range instead of popping in a single frame. */
-@starting-style { .axisLabel { opacity: 0; } }
+/* Fork (MOTION.md): axis labels change at once with the range. */
+.axisLabel { position: absolute; top: 8px; color: var(--text-muted); font-size: var(--text-xs); line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) {
-  .toggle, .swatch, .layer, .crosshair, .label, .tooltip, .tipRow, .axisLabel { transition: none; }
+  .toggle, .swatch, .layer, .crosshair, .label, .tooltip, .tipRow { transition: none; }
 }

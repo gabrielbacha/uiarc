@@ -1,12 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref } from "react";
-import { animate, motion, useInView, useMotionValue, useReducedMotion, useSpring } from "motion/react";
-import { motionTokens } from "@/lib/motion-tokens";
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref } from "react";
 import styles from "./streamgraph.module.css";
 
 export interface StreamgraphSeries {
-  /** Stable identity. A layer keeps its place and color across data changes, so switching datasets morphs it. */
+  /** Stable identity. A layer keeps its place and color across data changes. */
   key: string;
   /** Name in the legend, the direct label, the tooltip, and the data table. */
   label: string;
@@ -39,7 +37,7 @@ export interface StreamgraphProps {
   /** "wiggle" minimises layer slopes for a flowing stream, "silhouette" centres the stack, "zero" stacks from a flat baseline. */
   offset?: "wiggle" | "silhouette" | "zero";
   formatValue?: (value: number, series: StreamgraphSeries) => string;
-  /** Controlled hidden layer keys. A hidden layer thins to nothing and the rest reflow. */
+  /** Controlled hidden layer keys. A hidden layer drops out and the rest reflow. */
   hiddenSeries?: string[];
   defaultHiddenSeries?: string[];
   onHiddenSeriesChange?: (hidden: string[]) => void;
@@ -57,16 +55,9 @@ export interface StreamgraphProps {
 }
 
 type Hover = { index: number; key: string | null; y: number | null };
-type Frame = { lower: number[][]; upper: number[][]; toY: (value: number) => number; center: number[] };
+type Frame = { lower: number[][]; upper: number[][]; toY: (value: number) => number; span: number; paths: string[] };
 
-const { spring } = motionTokens;
-const physical = ({ visualDuration, bounce }: { visualDuration: number; bounce: number }, restDelta = .0005) => { const root = (2 * Math.PI) / (visualDuration * 1.2); return { type: "spring" as const, stiffness: root * root, damping: 2 * (1 - bounce) * root, restDelta, restSpeed: restDelta * 2 }; };
-const settle = physical(spring.smooth);
-const swell = physical({ visualDuration: .9, bounce: 0 });
-const glide = physical(spring.snappy, .01);
-const follow = { stiffness: glide.stiffness, damping: glide.damping, restDelta: .01 };
-
-/** Samples across the plot: every layer is resampled onto the same grid, so datasets of any length morph into each other. */
+/** Samples across the plot: every layer is resampled onto the same grid. */
 const N = 161;
 const PAD = 10, GAP = 14;
 /** Neutral steps by layer. Stacked from the centre out, neighbours always sit at least ten steps apart; the accent is kept for the layer in focus. */
@@ -126,10 +117,28 @@ function baseline(layers: number[][], mode: StreamgraphProps["offset"]): number[
   return g.map((value, j) => value - (my + slope * (j - mx)));
 }
 
-const subscribeNothing = () => () => {};
-function useReducedMotionSafe() {
-  const hydrated = useSyncExternalStore(subscribeNothing, () => true, () => false);
-  return !!useReducedMotion() && hydrated;
+/** Every layer's band and path for one dataset, hidden set and size. */
+function frameFor(targets: Map<string, number[]>, series: StreamgraphSeries[], hidden: string[], mode: StreamgraphProps["offset"], w: number, height: number): Frame {
+  const layers = series.map(line => hidden.includes(line.key) ? new Array<number>(N).fill(0) : targets.get(line.key) ?? new Array<number>(N).fill(0));
+  const stack = stackOrder(series.length, mode);
+  const g = baseline(stack.map(i => layers[i]!), mode);
+  const lower: number[][] = new Array(series.length), upper: number[][] = new Array(series.length);
+  let running = g.slice();
+  for (const i of stack) { const layer = layers[i]!; lower[i] = running; running = running.map((value, j) => value + layer[j]!); upper[i] = running; }
+  let lo = Infinity, hi = -Infinity;
+  for (let j = 0; j < N; j++) { lo = Math.min(lo, g[j]!); hi = Math.max(hi, running[j]!); }
+  if (!Number.isFinite(lo) || hi - lo < 1e-9) { lo = -1; hi = 1; }
+  const span = hi - lo;
+  const toY = (value: number) => PAD + (1 - (value - lo) / span) * (height - PAD * 2);
+  const xs = Array.from({ length: N }, (_, j) => (j / (N - 1)) * w);
+  const paths = series.map((_, i) => {
+    const top = upper[i]!, bottom = lower[i]!;
+    let d = "";
+    for (let j = 0; j < N; j++) d += `${j ? "L" : "M"}${xs[j]!.toFixed(1)},${toY(top[j]!).toFixed(1)}`;
+    for (let j = N - 1; j >= 0; j--) d += `L${xs[j]!.toFixed(1)},${toY(bottom[j]!).toFixed(1)}`;
+    return `${d}Z`;
+  });
+  return { lower, upper, toY, span, paths };
 }
 
 /** Axis labels that fit: at most one per 72 pixels, counted back from the latest. */
@@ -141,14 +150,11 @@ function axisPicks(data: StreamgraphDatum[], width: number) {
 }
 
 export function Streamgraph({ data, series, label, unit = "", height = 260, offset = "wiggle", formatValue, hiddenSeries, defaultHiddenSeries, onHiddenSeriesChange, onActiveChange, legend = true, directLabels = true, categoryLabel = "Date", emptyLabel = "No data for this range", ref, className }: StreamgraphProps) {
-  const reduced = useReducedMotionSafe();
   const figure = useRef<HTMLElement>(null);
   const plot = useRef<HTMLDivElement>(null);
   const tip = useRef<HTMLDivElement>(null);
-  const paths = useRef(new Map<string, SVGPathElement>());
   const labels = useRef(new Map<string, SVGTextElement>());
   useImperativeHandle(ref, () => figure.current as HTMLElement);
-  const inView = useInView(figure, { once: true, amount: .3 });
   const last = data.length - 1;
   const empty = data.length === 0;
 
@@ -161,7 +167,7 @@ export function Streamgraph({ data, series, label, unit = "", height = 260, offs
   };
   const visible = series.filter(item => !hidden.includes(item.key));
 
-  // Each layer becomes a dense curve on the shared grid; the painter blends from what is on screen to it.
+  // Each layer becomes a dense curve on the shared grid.
   const signature = `${series.map(item => item.key).join(",")}|${data.map(item => series.map(line => item.values[line.key] ?? 0).join(",")).join(";")}`;
   const targets = useMemo(() => new Map(series.map(line => [line.key, resample(data.map(item => item.values[line.key] ?? 0))])), [signature]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -173,147 +179,65 @@ export function Streamgraph({ data, series, label, unit = "", height = 260, offs
   const wanted = hover?.key ?? legendKey;
   const activeKey = wanted && visible.some(item => item.key === wanted) ? wanted : null;
 
-  const width = useRef(0);
   const [plotWidth, setPlotWidth] = useState(0);
-  const shapes = useRef(new Map<string, number[]>());
-  const presence = useRef(new Map<string, { value: number; stop: (() => void) | null }>());
-  const frame = useRef<Frame | null>(null);
-  const spots = useRef(new Map<string, number>());
-  const grow = useMotionValue(0);
-  const live = useRef({ series, offset });
-  useLayoutEffect(() => { live.current = { series, offset }; });
-
-  // One writer for every drawn attribute: morphs, toggles, the first swell, and resizes all repaint through here.
-  const paint = useCallback(() => {
-    const w = width.current;
-    if (!w) return;
-    const { series: order, offset: mode } = live.current;
-    const layers = order.map(line => { const shape = shapes.current.get(line.key); const p = presence.current.get(line.key)?.value ?? 1; return shape ? shape.map(value => value * p) : new Array<number>(N).fill(0); });
-    const stack = stackOrder(order.length, mode);
-    const g = baseline(stack.map(i => layers[i]!), mode);
-    const lower: number[][] = new Array(order.length), upper: number[][] = new Array(order.length);
-    let running = g.slice();
-    for (const i of stack) { const layer = layers[i]!; lower[i] = running; running = running.map((value, j) => value + layer[j]!); upper[i] = running; }
-    let lo = Infinity, hi = -Infinity;
-    for (let j = 0; j < N; j++) { lo = Math.min(lo, g[j]!); hi = Math.max(hi, running[j]!); }
-    if (!Number.isFinite(lo) || hi - lo < 1e-9) { lo = -1; hi = 1; }
-    const span = hi - lo, s = grow.get();
-    const center = g.map((value, j) => (value + running[j]!) / 2);
-    const toY = (value: number) => PAD + (1 - (value - lo) / span) * (height - PAD * 2);
-    const yAt = (value: number, j: number) => toY(center[j]! + (value - center[j]!) * s);
-    frame.current = { lower, upper, toY, center };
-    const xs = Array.from({ length: N }, (_, j) => (j / (N - 1)) * w);
-    order.forEach((line, i) => {
-      const top = upper[i]!, bottom = lower[i]!;
-      const node = paths.current.get(line.key);
-      if (node) {
-        let d = "";
-        for (let j = 0; j < N; j++) d += `${j ? "L" : "M"}${xs[j]!.toFixed(1)},${yAt(top[j]!, j).toFixed(1)}`;
-        for (let j = N - 1; j >= 0; j--) d += `L${xs[j]!.toFixed(1)},${yAt(bottom[j]!, j).toFixed(1)}`;
-        node.setAttribute("d", `${d}Z`);
-      }
-      // The label sits where its layer is thickest, and holds its spot until another stretch is clearly thicker.
-      const text = labels.current.get(line.key);
-      if (!text) return;
-      let best = 4;
-      for (let j = 4; j < N - 4; j++) if (top[j]! - bottom[j]! > top[best]! - bottom[best]!) best = j;
-      const held = spots.current.get(line.key);
-      const j = held !== undefined && top[held]! - bottom[held]! >= (top[best]! - bottom[best]!) * .8 ? held : best;
-      spots.current.set(line.key, j);
-      const thickness = (top[j]! - bottom[j]!) / span * (height - PAD * 2) * s;
-      const room = text.getComputedTextLength?.() ?? 60;
-      const x = clamp(xs[j]!, room / 2 + 6, w - room / 2 - 6);
-      text.setAttribute("x", x.toFixed(1));
-      text.setAttribute("y", yAt((top[j]! + bottom[j]!) / 2, j).toFixed(1));
-      text.style.opacity = thickness >= 19 && room + 16 < w ? "1" : "0";
-    });
-  }, [grow, height]);
-
   useLayoutEffect(() => {
     const node = plot.current;
     if (!node) return;
-    const read = () => { width.current = node.clientWidth; setPlotWidth(node.clientWidth); paint(); };
+    const read = () => setPlotWidth(node.clientWidth);
     read();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(read);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [paint]);
+  }, []);
 
-  // New data blends every layer from the shape on screen; a layer that arrives grows out of the one below it.
-  const morph = useRef<{ stop: () => void } | null>(null);
-  useEffect(() => {
-    const moves: { key: string; from: number[]; to: number[] }[] = [];
-    for (const [key, to] of targets) {
-      const from = shapes.current.get(key);
-      if (!from || reduced) { shapes.current.set(key, to); continue; }
-      moves.push({ key, from, to });
-    }
-    for (const key of [...shapes.current.keys()]) if (!targets.has(key)) shapes.current.delete(key);
-    morph.current?.stop();
-    if (!moves.length) { paint(); return; }
-    morph.current = animate(0, 1, { ...settle, onUpdate: t => { for (const move of moves) shapes.current.set(move.key, move.from.map((value, j) => value + (move.to[j]! - value) * t)); paint(); }, onComplete: () => { for (const move of moves) shapes.current.set(move.key, move.to); paint(); } });
-    return () => morph.current?.stop();
-  }, [paint, reduced, targets]);
-
-  // A hidden layer thins to nothing while the others close over it.
+  // Fork (MOTION.md): no swell-in on view, no morph on new data and no thinning when a layer is hidden. The stream is
+  // recomputed only when the data, the hidden set, the offset or the size changes; the crosshair and tooltip move at once.
   const hiddenKey = hidden.join("|");
-  useEffect(() => {
-    for (const line of series) {
-      const to = hidden.includes(line.key) ? 0 : 1;
-      const track = presence.current.get(line.key);
-      if (!track) { presence.current.set(line.key, { value: to, stop: null }); continue; }
-      if (track.value === to) continue;
-      track.stop?.();
-      if (reduced) { track.value = to; track.stop = null; continue; }
-      const controls = animate(track.value, to, { ...settle, onUpdate: value => { track.value = value; paint(); } });
-      track.stop = () => controls.stop();
-    }
-    paint();
-  }, [hiddenKey, paint, reduced, series.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const frame = useMemo(() => frameFor(targets, series, hidden, offset, plotWidth, height), [targets, hiddenKey, offset, plotWidth, height]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The first time the chart is seen, the stream swells out of a hairline along its centre.
-  useEffect(() => {
-    if (empty) return;
-    if (reduced) { grow.jump(1); paint(); return; }
-    if (!inView || grow.get() >= 1) return;
-    const controls = animate(grow, 1, { ...swell, onUpdate: paint });
-    return () => controls.stop();
-  }, [empty, grow, inView, paint, reduced]);
-
-  // The crosshair glides between points; the tooltip follows on its own spring and never leaves the plot.
-  const cursor = useMotionValue(0);
-  const cursorSpring = useSpring(cursor, follow);
-  const tipX = useMotionValue(0), tipY = useMotionValue(0);
-  const tipSpringX = useSpring(tipX, follow), tipSpringY = useSpring(tipY, follow);
-  const wasActive = useRef(false);
+  // Each label sits where its layer is thickest, when the layer is thick enough to hold it. Text width needs the DOM, so it is
+  // placed after render, and only when the stream itself changes (never on hover).
   useLayoutEffect(() => {
-    const bubble = tip.current, w = width.current;
-    if (index === null || !bubble || !w) { wasActive.current = false; return; }
-    const x = last > 0 ? (index / last) * w : w / 2;
+    const w = plotWidth;
+    if (!w) return;
+    series.forEach((line, i) => {
+      const text = labels.current.get(line.key);
+      if (!text) return;
+      const top = frame.upper[i]!, bottom = frame.lower[i]!;
+      let j = 4;
+      for (let k = 4; k < N - 4; k++) if (top[k]! - bottom[k]! > top[j]! - bottom[j]!) j = k;
+      const thickness = (top[j]! - bottom[j]!) / frame.span * (height - PAD * 2);
+      const room = text.getComputedTextLength?.() ?? 60;
+      text.setAttribute("x", clamp((j / (N - 1)) * w, room / 2 + 6, w - room / 2 - 6).toFixed(1));
+      text.setAttribute("y", frame.toY((top[j]! + bottom[j]!) / 2).toFixed(1));
+      text.style.opacity = thickness >= 19 && room + 16 < w ? "1" : "0";
+    });
+  }, [frame, height, plotWidth]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const cursorX = index === null ? 0 : last > 0 ? (index / last) * plotWidth : plotWidth / 2;
+  // The tooltip sits beside the crosshair, flips before it would leave the plot, and centres on the layer it reads.
+  useLayoutEffect(() => {
+    const bubble = tip.current, w = plotWidth;
+    if (index === null || !bubble || !w) return;
     let y = hover?.y ?? null;
-    const f = frame.current;
-    if (y === null && f && activeKey) {
-      const i = series.findIndex(line => line.key === activeKey), j = Math.round((x / w) * (N - 1));
-      if (i >= 0) y = f.toY((f.upper[i]![j]! + f.lower[i]![j]!) / 2);
+    if (y === null && activeKey) {
+      const i = series.findIndex(line => line.key === activeKey), j = Math.round((cursorX / w) * (N - 1));
+      if (i >= 0) y = frame.toY((frame.upper[i]![j]! + frame.lower[i]![j]!) / 2);
     }
     const tw = bubble.offsetWidth, th = bubble.offsetHeight;
-    let left = x + GAP;
-    if (left + tw > w) left = x - GAP - tw;
-    const top = clamp((y ?? height / 2) - th / 2, 0, Math.max(0, height - th));
-    const instant = !wasActive.current || reduced;
-    cursor.set(x); tipX.set(clamp(left, 0, Math.max(0, w - tw))); tipY.set(top);
-    if (instant) { cursorSpring.jump(x); tipSpringX.jump(tipX.get()); tipSpringY.jump(top); }
-    wasActive.current = true;
+    let left = cursorX + GAP;
+    if (left + tw > w) left = cursorX - GAP - tw;
+    bubble.style.transform = `translate(${clamp(left, 0, Math.max(0, w - tw))}px, ${clamp((y ?? height / 2) - th / 2, 0, Math.max(0, height - th))}px)`;
   });
 
   const onActive = useRef(onActiveChange);
   useLayoutEffect(() => { onActive.current = onActiveChange; });
   useEffect(() => { onActive.current?.(index, activeKey); }, [index, activeKey]);
 
-  // The layer under the pointer, found in the frame that is on screen.
+  // The layer under the pointer.
   const read = (clientX: number, clientY: number): Hover | null => {
-    const rect = plot.current?.getBoundingClientRect(), f = frame.current;
+    const rect = plot.current?.getBoundingClientRect(), f = frame;
     if (!rect?.width || empty) return null;
     const share = clamp((clientX - rect.left) / rect.width, 0, 1), y = clientY - rect.top;
     const at = last > 0 ? Math.round(share * last) : 0, j = Math.round(share * (N - 1));
@@ -351,7 +275,6 @@ export function Streamgraph({ data, series, label, unit = "", height = 260, offs
   const announce = reading ? `${reading.label}. ${activeKey ? `${series.find(line => line.key === activeKey)?.label} ${format(reading.values[activeKey] ?? 0, series.find(line => line.key === activeKey)!)}, ` : ""}${visible.length} layers, ${grouped.format(total(reading))}${unit ? ` ${unit}` : ""} in total` : "";
   const summary = empty ? `${label}. ${emptyLabel}.` : `${label}, ${data[0]!.label} to ${data[last]!.label}. ${visible.map(line => `${line.label}, latest ${format(data[last]!.values[line.key] ?? 0, line)}`).join(". ")}.`;
   const picks = axisPicks(data, plotWidth);
-  const tipLeft = reduced ? tipX : tipSpringX, tipTop = reduced ? tipY : tipSpringY;
 
   return <figure ref={figure} className={[styles.figure, className].filter(Boolean).join(" ")} aria-label={label}>
     {legend && series.length > 1 && <div className={styles.legend} role="group" aria-label={`${label} layers`} onPointerLeave={() => setLegendKey(null)}>
@@ -367,18 +290,18 @@ export function Streamgraph({ data, series, label, unit = "", height = 260, offs
         onPointerMove={onPointerMove} onPointerDown={onPointerDown} onPointerUp={event => { if (event.pointerType !== "mouse") setHover(null); }} onPointerCancel={() => setHover(null)} onPointerLeave={event => { if (event.pointerType === "mouse") setHover(null); }}
         onKeyDown={onKeyDown} onBlur={() => setHover(null)} onFocus={event => { if (event.currentTarget.matches(":focus-visible") && !empty) setHover(current => current ?? { index: last, key: null, y: null }); }}>
         <svg className={styles.svg} width="100%" height={height} aria-hidden="true" focusable="false">
-          {series.map((line, at) => <path key={line.key} ref={node => { if (node) paths.current.set(line.key, node); else paths.current.delete(line.key); }} className={styles.layer} data-active={activeKey === line.key || undefined} data-custom={line.color ? true : undefined} style={{ "--series": colorOf(line, at) } as CSSProperties} />)}
-          <motion.line className={styles.crosshair} x1={0} x2={0} y1={0} y2={height} style={{ x: reduced ? cursor : cursorSpring }} />
+          {plotWidth > 0 && series.map((line, at) => <path key={line.key} d={frame.paths[at]} className={styles.layer} data-active={activeKey === line.key || undefined} data-custom={line.color ? true : undefined} style={{ "--series": colorOf(line, at) } as CSSProperties} />)}
+          <line className={styles.crosshair} x1={cursorX} x2={cursorX} y1={0} y2={height} />
           {directLabels && series.map(line => <text key={line.key} ref={node => { if (node) labels.current.set(line.key, node); else labels.current.delete(line.key); }} className={styles.label} data-active={activeKey === line.key || undefined} data-custom={line.color ? true : undefined} data-hidden={hidden.includes(line.key) || undefined} data-dim={(activeKey !== null && activeKey !== line.key) || undefined} textAnchor="middle" dominantBaseline="central">{line.label}</text>)}
         </svg>
-        <motion.div ref={tip} className={styles.tooltip} style={{ x: tipLeft, y: tipTop }} aria-hidden="true">
+        <div ref={tip} className={styles.tooltip} aria-hidden="true">
           <p className={styles.tipTitle}>{reading?.label ?? ""}</p>
           {stackOrder(series.length, offset).reverse().map(at => series[at]!).filter(line => !hidden.includes(line.key)).map(line => <p key={line.key} className={styles.tipRow} data-active={activeKey === line.key || undefined} data-dim={(activeKey !== null && activeKey !== line.key) || undefined} style={{ "--series": colorOf(line, series.indexOf(line)) } as CSSProperties}>
             <span className={styles.tipSwatch} />
             <span className={styles.tipName}>{line.label}</span>
             <span className={styles.tipValue}>{reading ? format(reading.values[line.key] ?? 0, line) : ""}</span>
           </p>)}
-        </motion.div>
+        </div>
         {(empty || visible.length === 0) && <p className={styles.message}>{empty ? emptyLabel : "Choose a layer to show"}</p>}
       </div>
       <div className={styles.axis} aria-hidden="true">

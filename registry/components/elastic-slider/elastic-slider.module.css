@@ -13,7 +13,7 @@
 .control { position: relative; grid-area: 1 / 2; height: var(--control-height-md); cursor: pointer; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
 .rail { position: absolute; top: 50%; right: calc(var(--elastic-thumb) / 2); left: calc(var(--elastic-thumb) / 2); height: var(--elastic-track); margin-top: calc(var(--elastic-track) / -2); }
 /* Only the band stretches. Ticks, thumb, and tag ride along without distorting. */
-.track { position: absolute; inset: 0; border-radius: var(--radius-pill); background: var(--control-track); will-change: transform; }
+.track { position: absolute; inset: 0; overflow: hidden; border-radius: var(--radius-pill); background: var(--control-track); will-change: transform; }
 .fill { position: absolute; inset: 0; border-radius: inherit; background: var(--control-fill); }
 .tick { position: absolute; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: var(--radius-pill); background: color-mix(in oklab, var(--foreground) 32%, transparent); pointer-events: none; transition: background-color var(--duration-fast) var(--ease-standard); }
 .tick[data-on] { background: color-mix(in oklab, var(--control-glyph) 60%, transparent); }

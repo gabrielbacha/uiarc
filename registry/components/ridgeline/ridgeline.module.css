@@ -13,8 +13,8 @@
 .plot[data-active] .ridge[data-dim] { opacity: .38; }
 .ridge[data-lifted] { opacity: 0; transition-duration: var(--duration-instant); }
 
-/* The lifted ridge is a copy drawn above the rest, so it can rise over its neighbours. */
-.lens { opacity: 0; pointer-events: none; transform: translateY(0); transition: opacity var(--duration-fast) var(--ease-standard), transform var(--duration-spring) var(--ease-spring); }
+/* The lifted ridge is a copy drawn above the rest, so it can rise over its neighbours. Fork (MOTION.md): a 120ms ease-out lift, no CSS spring. */
+.lens { opacity: 0; pointer-events: none; transform: translateY(0); transition: opacity var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-out); }
 .lens[data-on] { opacity: 1; transform: translateY(-6px); }
 .lensFill { fill: color-mix(in oklab, var(--ridge) 18%, var(--surface)); stroke: none; }
 .lensBand { fill: color-mix(in oklab, var(--ridge) 48%, var(--surface)); stroke: none; }
@@ -22,9 +22,8 @@
 .lensLine { fill: none; stroke: var(--ridge); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
 
 .ticks { position: absolute; top: 0; right: 0; left: 0; pointer-events: none; }
-.tick { position: absolute; bottom: 0; left: 0; width: 1px; background: var(--border-subtle); will-change: transform; animation: tickIn var(--duration-standard) var(--ease-standard); }
+.tick { position: absolute; bottom: 0; left: 0; width: 1px; background: var(--border-subtle); }
 .tickLabel { position: absolute; bottom: 0; left: 0; color: var(--text-muted); font-size: var(--text-xs); line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; translate: -50% 0; }
-@keyframes tickIn { from { opacity: 0; } }
 
 .crosshair { position: absolute; left: 0; width: 1px; background: var(--foreground); opacity: 0; pointer-events: none; transition: opacity var(--duration-instant) var(--ease-standard); }
 .plot[data-cursor] .crosshair { opacity: .35; }
@@ -54,5 +53,4 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ridge, .lens, .crosshair, .tooltip, .rowLabel { transition: none; }
-  .tick { animation: none; }
 }
