@@ -14,14 +14,17 @@
 .title { margin: 0; font-family: var(--font-body); font-size: var(--text-lg); font-weight: 500; letter-spacing: var(--tracking-body); line-height: var(--leading-body); }
 .description { margin: var(--space-2) 0 0; color: var(--text-secondary); font-size: var(--text-sm); line-height: var(--leading-body); }
 .title, .description { position: relative; overflow-wrap: anywhere; }
-/* A compact icon button. The negative margin centres it on the title's first line. */
-.close { flex: 0 0 auto; margin-block: calc((var(--text-lg) * var(--leading-body) - var(--space-8)) / 2); display: grid; place-items: center; width: var(--space-8); height: var(--space-8); border: 1px solid var(--border); border-radius: var(--radius-control); background: color-mix(in oklab, var(--surface-muted) 50%, transparent); color: var(--text-secondary); cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out); }
+/* A compact icon button. The negative margin centres it on the title's first line. It stays 32px (2rem, not a spacing
+   token, so the compact density never shrinks it). */
+.close { flex: 0 0 auto; margin-block: calc((var(--text-lg) * var(--leading-body) - 2rem) / 2); display: grid; place-items: center; width: 2rem; height: 2rem; border: 1px solid var(--border); border-radius: var(--radius-control); background: color-mix(in oklab, var(--surface-muted) 50%, transparent); color: var(--text-secondary); cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .close:hover { background: var(--surface-muted); color: var(--foreground); } }
 .close:active { scale: .96; }
 .body { padding: var(--space-6); font-size: var(--text-sm); line-height: var(--leading-body); }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }
 @keyframes content-in { from { opacity: 0; transform: scale(.98); } }
+/* On touch an invisible ring makes the close button's target 40px. */
+@media (pointer: coarse) { .close { position: relative; } .close::after { position: absolute; inset: -4px; content: ""; } }
 @media (prefers-reduced-motion: reduce) {
   .content[data-state="open"] { animation-name: fade-in; }
   .close { transition: background-color var(--duration-fast), color var(--duration-fast); }

@@ -21,7 +21,13 @@
           "type": "registry:component",
           "target": "@components/arc/foundation.css"
         }
-      ]
+      ],
+      "docs": "Install once per app, then import the tokens once in your root layout: import \"@/components/arc/foundation.css\" (Arc installs into an arc/ folder under your components alias). Components never import this file and do not reinstall it, so you can keep the tokens anywhere your app loads them globally. Set data-theme=\"dark\" on <html> for dark mode and data-accent (violet, blue, green, amber, orange, coral, rose) to change the accent.",
+      "meta": {
+        "tier": "free",
+        "kind": "foundation",
+        "docs": "https://uiarc.dev/docs/ai"
+      }
     },
     {
       "name": "arc-motion-tokens",
@@ -43,7 +49,95 @@
           "type": "registry:lib",
           "target": "@components/arc/lib/motion-tokens.ts"
         }
-      ]
+      ],
+      "docs": "Installed automatically by the items that import it, into components/arc/motion-tokens.ts and components/arc/lib/motion-tokens.ts.",
+      "meta": {
+        "tier": "free",
+        "kind": "foundation",
+        "docs": "https://uiarc.dev/docs/ai"
+      }
+    },
+    {
+      "name": "arc-skill",
+      "type": "registry:file",
+      "title": "Arc agent skill",
+      "description": "An Agent Skill that teaches Claude Code and other agents how to choose, install, and compose Arc components, with rule files for design, components, motion, accessibility, composition, and responsive layout.",
+      "categories": [
+        "ai"
+      ],
+      "files": [
+        {
+          "path": "skills/arc/SKILL.md",
+          "type": "registry:file",
+          "target": "~/.claude/skills/arc/SKILL.md"
+        },
+        {
+          "path": "skills/arc/INSTRUCTIONS.md",
+          "type": "registry:file",
+          "target": "~/.claude/skills/arc/INSTRUCTIONS.md"
+        },
+        {
+          "path": "skills/arc/accessibility.md",
+          "type": "registry:file",
+          "target": "~/.claude/skills/arc/accessibility.md"
+        },
+        {
+          "path": "skills/arc/checklist.md",
+          "type": "registry:file",
+          "target": "~/.claude/skills/arc/checklist.md"
+        },
+        {
+          "path": "skills/arc/components.md",
+          "type": "registry:file",
+          "target": "~/.claude/skills/arc/components.md"
+        },
+        {
+          "path": "skills/arc/composition.md",
+          "type": "registry:file",
+          "target": "~/.claude/skills/arc/composition.md"
+        },
+        {
+          "path": "skills/arc/copy.md",
+          "type": "registry:file",
+          "target": "~/.claude/skills/arc/copy.md"
+        },
+        {
+          "path": "skills/arc/design.md",
+          "type": "registry:file",
+          "target": "~/.claude/skills/arc/design.md"
+        },
+        {
+          "path": "skills/arc/example-dashboard.md",
+          "type": "registry:file",
+          "target": "~/.claude/skills/arc/example-dashboard.md"
+        },
+        {
+          "path": "skills/arc/example-pricing.md",
+          "type": "registry:file",
+          "target": "~/.claude/skills/arc/example-pricing.md"
+        },
+        {
+          "path": "skills/arc/example-settings.md",
+          "type": "registry:file",
+          "target": "~/.claude/skills/arc/example-settings.md"
+        },
+        {
+          "path": "skills/arc/motion.md",
+          "type": "registry:file",
+          "target": "~/.claude/skills/arc/motion.md"
+        },
+        {
+          "path": "skills/arc/responsive.md",
+          "type": "registry:file",
+          "target": "~/.claude/skills/arc/responsive.md"
+        }
+      ],
+      "docs": "Installed to .claude/skills/arc/. SKILL.md is the entry point; INSTRUCTIONS.md holds the rules to keep in AGENTS.md or CLAUDE.md. Raw copies live at /r/skills/arc/<file>.",
+      "meta": {
+        "tier": "free",
+        "kind": "skill",
+        "docs": "https://uiarc.dev/docs/ai"
+      }
     },
     {
       "name": "button",
@@ -75,12 +169,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/button",
-        "markdown": "https://uiarc.dev/components/button/markdown",
         "tags": [
           "action",
           "control"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/button",
+        "markdown": "https://uiarc.dev/components/button/markdown"
       }
     },
     {
@@ -114,12 +208,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/action-swap",
-        "markdown": "https://uiarc.dev/components/action-swap/markdown",
         "tags": [
           "action",
           "motion"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/action-swap",
+        "markdown": "https://uiarc.dev/components/action-swap/markdown"
       }
     },
     {
@@ -153,12 +247,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/action-button",
-        "markdown": "https://uiarc.dev/components/action-button/markdown",
         "tags": [
           "action",
           "toolbar"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/action-button",
+        "markdown": "https://uiarc.dev/components/action-button/markdown"
       }
     },
     {
@@ -193,12 +287,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/split-button",
-        "markdown": "https://uiarc.dev/components/split-button/markdown",
         "tags": [
           "action",
           "menu"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/split-button",
+        "markdown": "https://uiarc.dev/components/split-button/markdown"
       }
     },
     {
@@ -233,14 +327,14 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/button-group",
-        "markdown": "https://uiarc.dev/components/button-group/markdown",
         "tags": [
           "action",
           "group",
           "toolbar",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/button-group",
+        "markdown": "https://uiarc.dev/components/button-group/markdown"
       }
     },
     {
@@ -269,30 +363,20 @@
           "path": "registry/components/floating-button-group/floating-button-group.module.css",
           "type": "registry:component",
           "target": "@components/arc/floating-button-group/floating-button-group.module.css"
-        },
-        {
-          "path": "registry/components/tooltip/tooltip.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/tooltip/tooltip.tsx"
-        },
-        {
-          "path": "registry/components/tooltip/tooltip.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/tooltip/tooltip.module.css"
         }
       ],
       "docs": "Docs and live preview: https://uiarc.dev/components/floating-button-group",
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/floating-button-group",
-        "markdown": "https://uiarc.dev/components/floating-button-group/markdown",
         "tags": [
           "action",
           "group",
           "toolbar",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/floating-button-group",
+        "markdown": "https://uiarc.dev/components/floating-button-group/markdown"
       }
     },
     {
@@ -325,14 +409,14 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/expanding-button-group",
-        "markdown": "https://uiarc.dev/components/expanding-button-group/markdown",
         "tags": [
           "action",
           "group",
           "toolbar",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/expanding-button-group",
+        "markdown": "https://uiarc.dev/components/expanding-button-group/markdown"
       }
     },
     {
@@ -367,12 +451,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/dropdown-menu",
-        "markdown": "https://uiarc.dev/components/dropdown-menu/markdown",
         "tags": [
           "menu",
           "action"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/dropdown-menu",
+        "markdown": "https://uiarc.dev/components/dropdown-menu/markdown"
       }
     },
     {
@@ -406,12 +490,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/context-menu",
-        "markdown": "https://uiarc.dev/components/context-menu/markdown",
         "tags": [
           "menu",
           "action"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/context-menu",
+        "markdown": "https://uiarc.dev/components/context-menu/markdown"
       }
     },
     {
@@ -423,7 +507,6 @@
         "actions"
       ],
       "dependencies": [
-        "lucide-react",
         "motion"
       ],
       "registryDependencies": [
@@ -450,12 +533,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/copy-button",
-        "markdown": "https://uiarc.dev/components/copy-button/markdown",
         "tags": [
           "action",
           "utility"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/copy-button",
+        "markdown": "https://uiarc.dev/components/copy-button/markdown"
       }
     },
     {
@@ -490,12 +573,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/drawer",
-        "markdown": "https://uiarc.dev/components/drawer/markdown",
         "tags": [
           "overlay",
           "surface"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/drawer",
+        "markdown": "https://uiarc.dev/components/drawer/markdown"
       }
     },
     {
@@ -524,29 +607,19 @@
           "path": "registry/components/theme-switch/theme-switch.module.css",
           "type": "registry:component",
           "target": "@components/arc/theme-switch/theme-switch.module.css"
-        },
-        {
-          "path": "registry/components/button/button.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.tsx"
-        },
-        {
-          "path": "registry/components/button/button.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.module.css"
         }
       ],
       "docs": "Docs and live preview: https://uiarc.dev/components/theme-switch",
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/theme-switch",
-        "markdown": "https://uiarc.dev/components/theme-switch/markdown",
         "tags": [
           "theme",
           "appearance",
           "motion"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/theme-switch",
+        "markdown": "https://uiarc.dev/components/theme-switch/markdown"
       }
     },
     {
@@ -575,29 +648,19 @@
           "path": "registry/components/theme-switch/theme-switch.module.css",
           "type": "registry:component",
           "target": "@components/arc/theme-switch/theme-switch.module.css"
-        },
-        {
-          "path": "registry/components/button/button.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.tsx"
-        },
-        {
-          "path": "registry/components/button/button.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.module.css"
         }
       ],
       "docs": "Docs and live preview: https://uiarc.dev/components/theme-switch-eclipse",
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/theme-switch-eclipse",
-        "markdown": "https://uiarc.dev/components/theme-switch-eclipse/markdown",
         "tags": [
           "theme",
           "appearance",
           "motion"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/theme-switch-eclipse",
+        "markdown": "https://uiarc.dev/components/theme-switch-eclipse/markdown"
       }
     },
     {
@@ -626,29 +689,19 @@
           "path": "registry/components/theme-switch/theme-switch.module.css",
           "type": "registry:component",
           "target": "@components/arc/theme-switch/theme-switch.module.css"
-        },
-        {
-          "path": "registry/components/button/button.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.tsx"
-        },
-        {
-          "path": "registry/components/button/button.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.module.css"
         }
       ],
       "docs": "Docs and live preview: https://uiarc.dev/components/theme-switch-split",
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/theme-switch-split",
-        "markdown": "https://uiarc.dev/components/theme-switch-split/markdown",
         "tags": [
           "theme",
           "appearance",
           "motion"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/theme-switch-split",
+        "markdown": "https://uiarc.dev/components/theme-switch-split/markdown"
       }
     },
     {
@@ -677,29 +730,19 @@
           "path": "registry/components/theme-switch/theme-switch.module.css",
           "type": "registry:component",
           "target": "@components/arc/theme-switch/theme-switch.module.css"
-        },
-        {
-          "path": "registry/components/button/button.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.tsx"
-        },
-        {
-          "path": "registry/components/button/button.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.module.css"
         }
       ],
       "docs": "Docs and live preview: https://uiarc.dev/components/theme-switch-rise",
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/theme-switch-rise",
-        "markdown": "https://uiarc.dev/components/theme-switch-rise/markdown",
         "tags": [
           "theme",
           "appearance",
           "motion"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/theme-switch-rise",
+        "markdown": "https://uiarc.dev/components/theme-switch-rise/markdown"
       }
     },
     {
@@ -737,12 +780,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/avatar",
-        "markdown": "https://uiarc.dev/components/avatar/markdown",
         "tags": [
           "identity",
           "people"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/avatar",
+        "markdown": "https://uiarc.dev/components/avatar/markdown"
       }
     },
     {
@@ -770,33 +813,18 @@
           "path": "registry/components/avatar-group/avatar-group.module.css",
           "type": "registry:component",
           "target": "@components/arc/avatar-group/avatar-group.module.css"
-        },
-        {
-          "path": "registry/components/avatar/avatar.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/avatar/avatar.tsx"
-        },
-        {
-          "path": "registry/components/avatar/avatar.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/avatar/avatar.module.css"
-        },
-        {
-          "path": "lib/arc-provider.tsx",
-          "type": "registry:lib",
-          "target": "@components/arc/lib/arc-provider.tsx"
         }
       ],
       "docs": "Docs and live preview: https://uiarc.dev/components/avatar-group",
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/avatar-group",
-        "markdown": "https://uiarc.dev/components/avatar-group/markdown",
         "tags": [
           "identity",
           "people"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/avatar-group",
+        "markdown": "https://uiarc.dev/components/avatar-group/markdown"
       }
     },
     {
@@ -829,12 +857,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/input",
-        "markdown": "https://uiarc.dev/components/input/markdown",
         "tags": [
           "field",
           "form"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/input",
+        "markdown": "https://uiarc.dev/components/input/markdown"
       }
     },
     {
@@ -867,12 +895,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/textarea",
-        "markdown": "https://uiarc.dev/components/textarea/markdown",
         "tags": [
           "field",
           "form"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/textarea",
+        "markdown": "https://uiarc.dev/components/textarea/markdown"
       }
     },
     {
@@ -907,12 +935,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/select",
-        "markdown": "https://uiarc.dev/components/select/markdown",
         "tags": [
           "field",
           "form"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/select",
+        "markdown": "https://uiarc.dev/components/select/markdown"
       }
     },
     {
@@ -946,12 +974,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/combobox",
-        "markdown": "https://uiarc.dev/components/combobox/markdown",
         "tags": [
           "field",
           "search"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/combobox",
+        "markdown": "https://uiarc.dev/components/combobox/markdown"
       }
     },
     {
@@ -985,12 +1013,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/checkbox",
-        "markdown": "https://uiarc.dev/components/checkbox/markdown",
         "tags": [
           "field",
           "form"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/checkbox",
+        "markdown": "https://uiarc.dev/components/checkbox/markdown"
       }
     },
     {
@@ -1024,12 +1052,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/switch",
-        "markdown": "https://uiarc.dev/components/switch/markdown",
         "tags": [
           "toggle",
           "settings"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/switch",
+        "markdown": "https://uiarc.dev/components/switch/markdown"
       }
     },
     {
@@ -1063,12 +1091,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/multi-select",
-        "markdown": "https://uiarc.dev/components/multi-select/markdown",
         "tags": [
           "field",
           "choice"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/multi-select",
+        "markdown": "https://uiarc.dev/components/multi-select/markdown"
       }
     },
     {
@@ -1102,12 +1130,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/number-field",
-        "markdown": "https://uiarc.dev/components/number-field/markdown",
         "tags": [
           "field",
           "numeric"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/number-field",
+        "markdown": "https://uiarc.dev/components/number-field/markdown"
       }
     },
     {
@@ -1140,12 +1168,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/password-field",
-        "markdown": "https://uiarc.dev/components/password-field/markdown",
         "tags": [
           "field",
           "security"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/password-field",
+        "markdown": "https://uiarc.dev/components/password-field/markdown"
       }
     },
     {
@@ -1179,12 +1207,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/search-field",
-        "markdown": "https://uiarc.dev/components/search-field/markdown",
         "tags": [
           "field",
           "search"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/search-field",
+        "markdown": "https://uiarc.dev/components/search-field/markdown"
       }
     },
     {
@@ -1218,12 +1246,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/tag-input",
-        "markdown": "https://uiarc.dev/components/tag-input/markdown",
         "tags": [
           "field",
           "tags"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/tag-input",
+        "markdown": "https://uiarc.dev/components/tag-input/markdown"
       }
     },
     {
@@ -1257,12 +1285,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/file-dropzone",
-        "markdown": "https://uiarc.dev/components/file-dropzone/markdown",
         "tags": [
           "field",
           "files"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/file-dropzone",
+        "markdown": "https://uiarc.dev/components/file-dropzone/markdown"
       }
     },
     {
@@ -1295,12 +1323,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/radio-group",
-        "markdown": "https://uiarc.dev/components/radio-group/markdown",
         "tags": [
           "field",
           "choice"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/radio-group",
+        "markdown": "https://uiarc.dev/components/radio-group/markdown"
       }
     },
     {
@@ -1333,12 +1361,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/segmented-control",
-        "markdown": "https://uiarc.dev/components/segmented-control/markdown",
         "tags": [
           "control",
           "choice"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/segmented-control",
+        "markdown": "https://uiarc.dev/components/segmented-control/markdown"
       }
     },
     {
@@ -1377,12 +1405,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/calendar",
-        "markdown": "https://uiarc.dev/components/calendar/markdown",
         "tags": [
           "date",
           "field"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/calendar",
+        "markdown": "https://uiarc.dev/components/calendar/markdown"
       }
     },
     {
@@ -1411,33 +1439,18 @@
           "path": "registry/components/date-picker/date-picker.module.css",
           "type": "registry:component",
           "target": "@components/arc/date-picker/date-picker.module.css"
-        },
-        {
-          "path": "registry/components/calendar/calendar.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/calendar/calendar.tsx"
-        },
-        {
-          "path": "lib/use-today.ts",
-          "type": "registry:lib",
-          "target": "@components/arc/lib/use-today.ts"
-        },
-        {
-          "path": "registry/components/calendar/calendar.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/calendar/calendar.module.css"
         }
       ],
       "docs": "Docs and live preview: https://uiarc.dev/components/date-picker",
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/date-picker",
-        "markdown": "https://uiarc.dev/components/date-picker/markdown",
         "tags": [
           "date",
           "field"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/date-picker",
+        "markdown": "https://uiarc.dev/components/date-picker/markdown"
       }
     },
     {
@@ -1471,12 +1484,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/time-picker",
-        "markdown": "https://uiarc.dev/components/time-picker/markdown",
         "tags": [
           "time",
           "field"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/time-picker",
+        "markdown": "https://uiarc.dev/components/time-picker/markdown"
       }
     },
     {
@@ -1511,12 +1524,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/accordion",
-        "markdown": "https://uiarc.dev/components/accordion/markdown",
         "tags": [
           "disclosure",
           "layout"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/accordion",
+        "markdown": "https://uiarc.dev/components/accordion/markdown"
       }
     },
     {
@@ -1551,12 +1564,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/dialog",
-        "markdown": "https://uiarc.dev/components/dialog/markdown",
         "tags": [
           "modal",
           "overlay"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/dialog",
+        "markdown": "https://uiarc.dev/components/dialog/markdown"
       }
     },
     {
@@ -1587,12 +1600,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/popover",
-        "markdown": "https://uiarc.dev/components/popover/markdown",
         "tags": [
           "overlay",
           "menu"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/popover",
+        "markdown": "https://uiarc.dev/components/popover/markdown"
       }
     },
     {
@@ -1626,12 +1639,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/tooltip",
-        "markdown": "https://uiarc.dev/components/tooltip/markdown",
         "tags": [
           "hint",
           "overlay"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/tooltip",
+        "markdown": "https://uiarc.dev/components/tooltip/markdown"
       }
     },
     {
@@ -1666,12 +1679,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/tabs",
-        "markdown": "https://uiarc.dev/components/tabs/markdown",
         "tags": [
           "navigation",
           "layout"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/tabs",
+        "markdown": "https://uiarc.dev/components/tabs/markdown"
       }
     },
     {
@@ -1705,12 +1718,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/expandable-card",
-        "markdown": "https://uiarc.dev/components/expandable-card/markdown",
         "tags": [
           "disclosure",
           "layout"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/expandable-card",
+        "markdown": "https://uiarc.dev/components/expandable-card/markdown"
       }
     },
     {
@@ -1749,12 +1762,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/breadcrumb",
-        "markdown": "https://uiarc.dev/components/breadcrumb/markdown",
         "tags": [
           "navigation",
           "wayfinding"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/breadcrumb",
+        "markdown": "https://uiarc.dev/components/breadcrumb/markdown"
       }
     },
     {
@@ -1788,12 +1801,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/alert",
-        "markdown": "https://uiarc.dev/components/alert/markdown",
         "tags": [
           "status",
           "message"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/alert",
+        "markdown": "https://uiarc.dev/components/alert/markdown"
       }
     },
     {
@@ -1827,12 +1840,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/toast",
-        "markdown": "https://uiarc.dev/components/toast/markdown",
         "tags": [
           "status",
           "message"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/toast",
+        "markdown": "https://uiarc.dev/components/toast/markdown"
       }
     },
     {
@@ -1866,12 +1879,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/rating",
-        "markdown": "https://uiarc.dev/components/rating/markdown",
         "tags": [
           "input",
           "feedback"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/rating",
+        "markdown": "https://uiarc.dev/components/rating/markdown"
       }
     },
     {
@@ -1905,12 +1918,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/progress",
-        "markdown": "https://uiarc.dev/components/progress/markdown",
         "tags": [
           "status",
           "loading"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/progress",
+        "markdown": "https://uiarc.dev/components/progress/markdown"
       }
     },
     {
@@ -1943,12 +1956,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/skeleton",
-        "markdown": "https://uiarc.dev/components/skeleton/markdown",
         "tags": [
           "loading",
           "status"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/skeleton",
+        "markdown": "https://uiarc.dev/components/skeleton/markdown"
       }
     },
     {
@@ -1981,12 +1994,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/badge",
-        "markdown": "https://uiarc.dev/components/badge/markdown",
         "tags": [
           "label",
           "status"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/badge",
+        "markdown": "https://uiarc.dev/components/badge/markdown"
       }
     },
     {
@@ -2021,12 +2034,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/card",
-        "markdown": "https://uiarc.dev/components/card/markdown",
         "tags": [
           "surface",
           "layout"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/card",
+        "markdown": "https://uiarc.dev/components/card/markdown"
       }
     },
     {
@@ -2054,28 +2067,18 @@
           "path": "registry/components/metric-card/metric-card.module.css",
           "type": "registry:component",
           "target": "@components/arc/metric-card/metric-card.module.css"
-        },
-        {
-          "path": "registry/components/animated-counter/animated-counter.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/animated-counter/animated-counter.tsx"
-        },
-        {
-          "path": "registry/components/animated-counter/animated-counter.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/animated-counter/animated-counter.module.css"
         }
       ],
       "docs": "Docs and live preview: https://uiarc.dev/components/metric-card",
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/metric-card",
-        "markdown": "https://uiarc.dev/components/metric-card/markdown",
         "tags": [
           "data",
           "summary"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/metric-card",
+        "markdown": "https://uiarc.dev/components/metric-card/markdown"
       }
     },
     {
@@ -2109,12 +2112,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/empty-state",
-        "markdown": "https://uiarc.dev/components/empty-state/markdown",
         "tags": [
           "data",
           "guidance"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/empty-state",
+        "markdown": "https://uiarc.dev/components/empty-state/markdown"
       }
     },
     {
@@ -2148,12 +2151,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/tree-view",
-        "markdown": "https://uiarc.dev/components/tree-view/markdown",
         "tags": [
           "data",
           "navigation"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/tree-view",
+        "markdown": "https://uiarc.dev/components/tree-view/markdown"
       }
     },
     {
@@ -2187,12 +2190,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/pagination",
-        "markdown": "https://uiarc.dev/components/pagination/markdown",
         "tags": [
           "data",
           "navigation"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/pagination",
+        "markdown": "https://uiarc.dev/components/pagination/markdown"
       }
     },
     {
@@ -2226,12 +2229,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/filter-toolbar",
-        "markdown": "https://uiarc.dev/components/filter-toolbar/markdown",
         "tags": [
           "data",
           "filter"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/filter-toolbar",
+        "markdown": "https://uiarc.dev/components/filter-toolbar/markdown"
       }
     },
     {
@@ -2265,12 +2268,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/sortable-data-table",
-        "markdown": "https://uiarc.dev/components/sortable-data-table/markdown",
         "tags": [
           "data",
           "table"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/sortable-data-table",
+        "markdown": "https://uiarc.dev/components/sortable-data-table/markdown"
       }
     },
     {
@@ -2303,12 +2306,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/sparkline",
-        "markdown": "https://uiarc.dev/components/sparkline/markdown",
         "tags": [
           "data",
           "chart"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/sparkline",
+        "markdown": "https://uiarc.dev/components/sparkline/markdown"
       }
     },
     {
@@ -2341,12 +2344,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/gauge",
-        "markdown": "https://uiarc.dev/components/gauge/markdown",
         "tags": [
           "data",
           "chart"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/gauge",
+        "markdown": "https://uiarc.dev/components/gauge/markdown"
       }
     },
     {
@@ -2379,12 +2382,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/animated-counter",
-        "markdown": "https://uiarc.dev/components/animated-counter/markdown",
         "tags": [
           "data",
           "motion"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/animated-counter",
+        "markdown": "https://uiarc.dev/components/animated-counter/markdown"
       }
     },
     {
@@ -2413,33 +2416,18 @@
           "path": "registry/components/code-block/code-block.module.css",
           "type": "registry:component",
           "target": "@components/arc/code-block/code-block.module.css"
-        },
-        {
-          "path": "registry/components/copy-button/copy-button.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/copy-button/copy-button.tsx"
-        },
-        {
-          "path": "registry/components/copy-button/copy-button.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/copy-button/copy-button.module.css"
-        },
-        {
-          "path": "lib/use-copy-feedback.ts",
-          "type": "registry:lib",
-          "target": "@components/arc/lib/use-copy-feedback.ts"
         }
       ],
       "docs": "Docs and live preview: https://uiarc.dev/components/code-block",
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/code-block",
-        "markdown": "https://uiarc.dev/components/code-block/markdown",
         "tags": [
           "content",
           "developer"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/code-block",
+        "markdown": "https://uiarc.dev/components/code-block/markdown"
       }
     },
     {
@@ -2473,12 +2461,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/reorderable-list",
-        "markdown": "https://uiarc.dev/components/reorderable-list/markdown",
         "tags": [
           "data",
           "interaction"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/reorderable-list",
+        "markdown": "https://uiarc.dev/components/reorderable-list/markdown"
       }
     },
     {
@@ -2509,13 +2497,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/text-reveal",
-        "markdown": "https://uiarc.dev/components/text-reveal/markdown",
         "tags": [
           "text",
           "motion",
           "content"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/text-reveal",
+        "markdown": "https://uiarc.dev/components/text-reveal/markdown"
       }
     },
     {
@@ -2548,13 +2536,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/in-view-title",
-        "markdown": "https://uiarc.dev/components/in-view-title/markdown",
         "tags": [
           "text",
           "motion",
           "heading"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/in-view-title",
+        "markdown": "https://uiarc.dev/components/in-view-title/markdown"
       }
     },
     {
@@ -2587,13 +2575,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/text-morph",
-        "markdown": "https://uiarc.dev/components/text-morph/markdown",
         "tags": [
           "text",
           "motion",
           "status"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/text-morph",
+        "markdown": "https://uiarc.dev/components/text-morph/markdown"
       }
     },
     {
@@ -2626,13 +2614,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/text-shimmer",
-        "markdown": "https://uiarc.dev/components/text-shimmer/markdown",
         "tags": [
           "text",
           "motion",
           "loading"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/text-shimmer",
+        "markdown": "https://uiarc.dev/components/text-shimmer/markdown"
       }
     },
     {
@@ -2666,13 +2654,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/hold-to-confirm",
-        "markdown": "https://uiarc.dev/components/hold-to-confirm/markdown",
         "tags": [
           "hold",
           "long press",
           "confirm"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/hold-to-confirm",
+        "markdown": "https://uiarc.dev/components/hold-to-confirm/markdown"
       }
     },
     {
@@ -2707,13 +2695,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/swipe-actions",
-        "markdown": "https://uiarc.dev/components/swipe-actions/markdown",
         "tags": [
           "swipe",
           "gesture",
           "list"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/swipe-actions",
+        "markdown": "https://uiarc.dev/components/swipe-actions/markdown"
       }
     },
     {
@@ -2748,13 +2736,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/reactions",
-        "markdown": "https://uiarc.dev/components/reactions/markdown",
         "tags": [
           "reactions",
           "social",
           "comments"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/reactions",
+        "markdown": "https://uiarc.dev/components/reactions/markdown"
       }
     },
     {
@@ -2787,13 +2775,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/slider",
-        "markdown": "https://uiarc.dev/components/slider/markdown",
         "tags": [
           "slider",
           "range",
           "input"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/slider",
+        "markdown": "https://uiarc.dev/components/slider/markdown"
       }
     },
     {
@@ -2826,12 +2814,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/elastic-slider",
-        "markdown": "https://uiarc.dev/components/elastic-slider/markdown",
         "tags": [
           "inputs",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/elastic-slider",
+        "markdown": "https://uiarc.dev/components/elastic-slider/markdown"
       }
     },
     {
@@ -2864,12 +2852,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/range-histogram-slider",
-        "markdown": "https://uiarc.dev/components/range-histogram-slider/markdown",
         "tags": [
           "inputs",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/range-histogram-slider",
+        "markdown": "https://uiarc.dev/components/range-histogram-slider/markdown"
       }
     },
     {
@@ -2902,12 +2890,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/ruler-slider",
-        "markdown": "https://uiarc.dev/components/ruler-slider/markdown",
         "tags": [
           "inputs",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/ruler-slider",
+        "markdown": "https://uiarc.dev/components/ruler-slider/markdown"
       }
     },
     {
@@ -2941,13 +2929,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/inline-edit",
-        "markdown": "https://uiarc.dev/components/inline-edit/markdown",
         "tags": [
           "inline edit",
           "rename",
           "click to edit"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/inline-edit",
+        "markdown": "https://uiarc.dev/components/inline-edit/markdown"
       }
     },
     {
@@ -2981,13 +2969,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/expanding-search",
-        "markdown": "https://uiarc.dev/components/expanding-search/markdown",
         "tags": [
           "search",
           "field",
           "motion"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/expanding-search",
+        "markdown": "https://uiarc.dev/components/expanding-search/markdown"
       }
     },
     {
@@ -3020,13 +3008,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/chip-group",
-        "markdown": "https://uiarc.dev/components/chip-group/markdown",
         "tags": [
           "chips",
           "filter",
           "toggle"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/chip-group",
+        "markdown": "https://uiarc.dev/components/chip-group/markdown"
       }
     },
     {
@@ -3059,13 +3047,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/password-strength",
-        "markdown": "https://uiarc.dev/components/password-strength/markdown",
         "tags": [
           "password",
           "strength meter",
           "validation"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/password-strength",
+        "markdown": "https://uiarc.dev/components/password-strength/markdown"
       }
     },
     {
@@ -3100,13 +3088,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/bottom-sheet",
-        "markdown": "https://uiarc.dev/components/bottom-sheet/markdown",
         "tags": [
           "overlay",
           "gesture",
           "motion"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/bottom-sheet",
+        "markdown": "https://uiarc.dev/components/bottom-sheet/markdown"
       }
     },
     {
@@ -3140,13 +3128,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/hover-card",
-        "markdown": "https://uiarc.dev/components/hover-card/markdown",
         "tags": [
           "preview",
           "people",
           "popover"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/hover-card",
+        "markdown": "https://uiarc.dev/components/hover-card/markdown"
       }
     },
     {
@@ -3180,13 +3168,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/resizable-panels",
-        "markdown": "https://uiarc.dev/components/resizable-panels/markdown",
         "tags": [
           "split view",
           "resizable",
           "panes"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/resizable-panels",
+        "markdown": "https://uiarc.dev/components/resizable-panels/markdown"
       }
     },
     {
@@ -3220,13 +3208,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/toast-stack",
-        "markdown": "https://uiarc.dev/components/toast-stack/markdown",
         "tags": [
           "toast",
           "notification",
           "sonner"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/toast-stack",
+        "markdown": "https://uiarc.dev/components/toast-stack/markdown"
       }
     },
     {
@@ -3260,13 +3248,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/usage-meter",
-        "markdown": "https://uiarc.dev/components/usage-meter/markdown",
         "tags": [
           "meter",
           "usage",
           "storage"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/usage-meter",
+        "markdown": "https://uiarc.dev/components/usage-meter/markdown"
       }
     },
     {
@@ -3300,13 +3288,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/onboarding-checklist",
-        "markdown": "https://uiarc.dev/components/onboarding-checklist/markdown",
         "tags": [
           "onboarding",
           "checklist",
           "getting started"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/onboarding-checklist",
+        "markdown": "https://uiarc.dev/components/onboarding-checklist/markdown"
       }
     },
     {
@@ -3340,13 +3328,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/image-compare",
-        "markdown": "https://uiarc.dev/components/image-compare/markdown",
         "tags": [
           "before after",
           "comparison",
           "image"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/image-compare",
+        "markdown": "https://uiarc.dev/components/image-compare/markdown"
       }
     },
     {
@@ -3380,13 +3368,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/carousel",
-        "markdown": "https://uiarc.dev/components/carousel/markdown",
         "tags": [
           "carousel",
           "slider",
           "gallery"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/carousel",
+        "markdown": "https://uiarc.dev/components/carousel/markdown"
       }
     },
     {
@@ -3420,13 +3408,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/card-stack",
-        "markdown": "https://uiarc.dev/components/card-stack/markdown",
         "tags": [
           "gesture",
           "motion",
           "triage"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/card-stack",
+        "markdown": "https://uiarc.dev/components/card-stack/markdown"
       }
     },
     {
@@ -3459,13 +3447,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/bar-chart",
-        "markdown": "https://uiarc.dev/components/bar-chart/markdown",
         "tags": [
           "chart",
           "bar",
           "data"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/bar-chart",
+        "markdown": "https://uiarc.dev/components/bar-chart/markdown"
       }
     },
     {
@@ -3498,13 +3486,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/activity-heatmap",
-        "markdown": "https://uiarc.dev/components/activity-heatmap/markdown",
         "tags": [
           "data",
           "chart",
           "calendar"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/activity-heatmap",
+        "markdown": "https://uiarc.dev/components/activity-heatmap/markdown"
       }
     },
     {
@@ -3538,13 +3526,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/timeline",
-        "markdown": "https://uiarc.dev/components/timeline/markdown",
         "tags": [
           "data",
           "feed",
           "activity"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/timeline",
+        "markdown": "https://uiarc.dev/components/timeline/markdown"
       }
     },
     {
@@ -3578,12 +3566,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/user-menu",
-        "markdown": "https://uiarc.dev/components/user-menu/markdown",
         "tags": [
           "motion",
           "product"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/user-menu",
+        "markdown": "https://uiarc.dev/components/user-menu/markdown"
       }
     },
     {
@@ -3616,12 +3604,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/stepper",
-        "markdown": "https://uiarc.dev/components/stepper/markdown",
         "tags": [
           "motion",
           "product"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/stepper",
+        "markdown": "https://uiarc.dev/components/stepper/markdown"
       }
     },
     {
@@ -3655,12 +3643,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/signature-pad",
-        "markdown": "https://uiarc.dev/components/signature-pad/markdown",
         "tags": [
           "inputs",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/signature-pad",
+        "markdown": "https://uiarc.dev/components/signature-pad/markdown"
       }
     },
     {
@@ -3693,12 +3681,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/icon-morph",
-        "markdown": "https://uiarc.dev/components/icon-morph/markdown",
         "tags": [
           "actions",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/icon-morph",
+        "markdown": "https://uiarc.dev/components/icon-morph/markdown"
       }
     },
     {
@@ -3737,12 +3725,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/date-range-picker",
-        "markdown": "https://uiarc.dev/components/date-range-picker/markdown",
         "tags": [
           "inputs",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/date-range-picker",
+        "markdown": "https://uiarc.dev/components/date-range-picker/markdown"
       }
     },
     {
@@ -3771,28 +3759,18 @@
           "path": "registry/components/color-picker/color-picker.module.css",
           "type": "registry:component",
           "target": "@components/arc/color-picker/color-picker.module.css"
-        },
-        {
-          "path": "registry/components/text-morph/text-morph.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/text-morph/text-morph.tsx"
-        },
-        {
-          "path": "registry/components/text-morph/text-morph.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/text-morph/text-morph.module.css"
         }
       ],
       "docs": "Docs and live preview: https://uiarc.dev/components/color-picker",
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/color-picker",
-        "markdown": "https://uiarc.dev/components/color-picker/markdown",
         "tags": [
           "inputs",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/color-picker",
+        "markdown": "https://uiarc.dev/components/color-picker/markdown"
       }
     },
     {
@@ -3826,12 +3804,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/morph-select",
-        "markdown": "https://uiarc.dev/components/morph-select/markdown",
         "tags": [
           "inputs",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/morph-select",
+        "markdown": "https://uiarc.dev/components/morph-select/markdown"
       }
     },
     {
@@ -3864,12 +3842,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/line-chart",
-        "markdown": "https://uiarc.dev/components/line-chart/markdown",
         "tags": [
           "data",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/line-chart",
+        "markdown": "https://uiarc.dev/components/line-chart/markdown"
       }
     },
     {
@@ -3902,12 +3880,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/donut-chart",
-        "markdown": "https://uiarc.dev/components/donut-chart/markdown",
         "tags": [
           "data",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/donut-chart",
+        "markdown": "https://uiarc.dev/components/donut-chart/markdown"
       }
     },
     {
@@ -3940,13 +3918,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/streamgraph",
-        "markdown": "https://uiarc.dev/components/streamgraph/markdown",
         "tags": [
           "data",
           "chart",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/streamgraph",
+        "markdown": "https://uiarc.dev/components/streamgraph/markdown"
       }
     },
     {
@@ -3979,13 +3957,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/brush-chart",
-        "markdown": "https://uiarc.dev/components/brush-chart/markdown",
         "tags": [
           "data",
           "chart",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/brush-chart",
+        "markdown": "https://uiarc.dev/components/brush-chart/markdown"
       }
     },
     {
@@ -4018,13 +3996,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/ridgeline",
-        "markdown": "https://uiarc.dev/components/ridgeline/markdown",
         "tags": [
           "data",
           "chart",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/ridgeline",
+        "markdown": "https://uiarc.dev/components/ridgeline/markdown"
       }
     },
     {
@@ -4057,13 +4035,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/treemap",
-        "markdown": "https://uiarc.dev/components/treemap/markdown",
         "tags": [
           "data",
           "chart",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/treemap",
+        "markdown": "https://uiarc.dev/components/treemap/markdown"
       }
     },
     {
@@ -4096,13 +4074,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/waffle-chart",
-        "markdown": "https://uiarc.dev/components/waffle-chart/markdown",
         "tags": [
           "data",
           "chart",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/waffle-chart",
+        "markdown": "https://uiarc.dev/components/waffle-chart/markdown"
       }
     },
     {
@@ -4135,13 +4113,13 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/slope-chart",
-        "markdown": "https://uiarc.dev/components/slope-chart/markdown",
         "tags": [
           "data",
           "chart",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/slope-chart",
+        "markdown": "https://uiarc.dev/components/slope-chart/markdown"
       }
     },
     {
@@ -4174,12 +4152,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/countdown",
-        "markdown": "https://uiarc.dev/components/countdown/markdown",
         "tags": [
           "feedback",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/countdown",
+        "markdown": "https://uiarc.dev/components/countdown/markdown"
       }
     },
     {
@@ -4191,7 +4169,6 @@
         "feedback"
       ],
       "dependencies": [
-        "@radix-ui/react-switch",
         "lucide-react",
         "motion"
       ],
@@ -4210,38 +4187,18 @@
           "path": "registry/components/cookie-consent/cookie-consent.module.css",
           "type": "registry:component",
           "target": "@components/arc/cookie-consent/cookie-consent.module.css"
-        },
-        {
-          "path": "registry/components/switch/switch.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/switch/switch.tsx"
-        },
-        {
-          "path": "registry/components/switch/switch.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/switch/switch.module.css"
-        },
-        {
-          "path": "registry/components/button/button.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.tsx"
-        },
-        {
-          "path": "registry/components/button/button.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.module.css"
         }
       ],
       "docs": "Docs and live preview: https://uiarc.dev/components/cookie-consent",
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/cookie-consent",
-        "markdown": "https://uiarc.dev/components/cookie-consent/markdown",
         "tags": [
           "feedback",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/cookie-consent",
+        "markdown": "https://uiarc.dev/components/cookie-consent/markdown"
       }
     },
     {
@@ -4275,12 +4232,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/announcement-bar",
-        "markdown": "https://uiarc.dev/components/announcement-bar/markdown",
         "tags": [
           "feedback",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/announcement-bar",
+        "markdown": "https://uiarc.dev/components/announcement-bar/markdown"
       }
     },
     {
@@ -4308,18 +4265,23 @@
           "path": "registry/components/json-viewer/json-viewer.module.css",
           "type": "registry:component",
           "target": "@components/arc/json-viewer/json-viewer.module.css"
+        },
+        {
+          "path": "lib/use-copy-feedback.ts",
+          "type": "registry:lib",
+          "target": "@components/arc/lib/use-copy-feedback.ts"
         }
       ],
       "docs": "Docs and live preview: https://uiarc.dev/components/json-viewer",
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/json-viewer",
-        "markdown": "https://uiarc.dev/components/json-viewer/markdown",
         "tags": [
           "data",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/json-viewer",
+        "markdown": "https://uiarc.dev/components/json-viewer/markdown"
       }
     },
     {
@@ -4352,12 +4314,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/scrub-input",
-        "markdown": "https://uiarc.dev/components/scrub-input/markdown",
         "tags": [
           "inputs",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/scrub-input",
+        "markdown": "https://uiarc.dev/components/scrub-input/markdown"
       }
     },
     {
@@ -4369,7 +4331,6 @@
         "data"
       ],
       "dependencies": [
-        "@radix-ui/react-checkbox",
         "lucide-react",
         "motion"
       ],
@@ -4387,28 +4348,18 @@
           "path": "registry/components/tree-table/tree-table.module.css",
           "type": "registry:component",
           "target": "@components/arc/tree-table/tree-table.module.css"
-        },
-        {
-          "path": "registry/components/checkbox/checkbox.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/checkbox/checkbox.tsx"
-        },
-        {
-          "path": "registry/components/checkbox/checkbox.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/checkbox/checkbox.module.css"
         }
       ],
       "docs": "Docs and live preview: https://uiarc.dev/components/tree-table",
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/tree-table",
-        "markdown": "https://uiarc.dev/components/tree-table/markdown",
         "tags": [
           "data",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/tree-table",
+        "markdown": "https://uiarc.dev/components/tree-table/markdown"
       }
     },
     {
@@ -4442,12 +4393,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/phone-input",
-        "markdown": "https://uiarc.dev/components/phone-input/markdown",
         "tags": [
           "inputs",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/phone-input",
+        "markdown": "https://uiarc.dev/components/phone-input/markdown"
       }
     },
     {
@@ -4481,12 +4432,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/money-input",
-        "markdown": "https://uiarc.dev/components/money-input/markdown",
         "tags": [
           "inputs",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/money-input",
+        "markdown": "https://uiarc.dev/components/money-input/markdown"
       }
     },
     {
@@ -4520,12 +4471,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/shortcut-recorder",
-        "markdown": "https://uiarc.dev/components/shortcut-recorder/markdown",
         "tags": [
           "inputs",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/shortcut-recorder",
+        "markdown": "https://uiarc.dev/components/shortcut-recorder/markdown"
       }
     },
     {
@@ -4559,12 +4510,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/confirm-morph",
-        "markdown": "https://uiarc.dev/components/confirm-morph/markdown",
         "tags": [
           "actions",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/confirm-morph",
+        "markdown": "https://uiarc.dev/components/confirm-morph/markdown"
       }
     },
     {
@@ -4598,12 +4549,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/mention-input",
-        "markdown": "https://uiarc.dev/components/mention-input/markdown",
         "tags": [
           "inputs",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/mention-input",
+        "markdown": "https://uiarc.dev/components/mention-input/markdown"
       }
     },
     {
@@ -4637,12 +4588,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/chat-thread",
-        "markdown": "https://uiarc.dev/components/chat-thread/markdown",
         "tags": [
           "data",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/chat-thread",
+        "markdown": "https://uiarc.dev/components/chat-thread/markdown"
       }
     },
     {
@@ -4676,12 +4627,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/rich-text-editor",
-        "markdown": "https://uiarc.dev/components/rich-text-editor/markdown",
         "tags": [
           "inputs",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/rich-text-editor",
+        "markdown": "https://uiarc.dev/components/rich-text-editor/markdown"
       }
     },
     {
@@ -4709,28 +4660,18 @@
           "path": "registry/components/billing-toggle/billing-toggle.module.css",
           "type": "registry:component",
           "target": "@components/arc/billing-toggle/billing-toggle.module.css"
-        },
-        {
-          "path": "registry/components/animated-counter/animated-counter.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/animated-counter/animated-counter.tsx"
-        },
-        {
-          "path": "registry/components/animated-counter/animated-counter.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/animated-counter/animated-counter.module.css"
         }
       ],
       "docs": "Docs and live preview: https://uiarc.dev/components/billing-toggle",
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/billing-toggle",
-        "markdown": "https://uiarc.dev/components/billing-toggle/markdown",
         "tags": [
           "inputs",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/billing-toggle",
+        "markdown": "https://uiarc.dev/components/billing-toggle/markdown"
       }
     },
     {
@@ -4759,12 +4700,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/scroll-area",
-        "markdown": "https://uiarc.dev/components/scroll-area/markdown",
         "tags": [
           "disclosure",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/scroll-area",
+        "markdown": "https://uiarc.dev/components/scroll-area/markdown"
       }
     },
     {
@@ -4797,12 +4738,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/radio-cards",
-        "markdown": "https://uiarc.dev/components/radio-cards/markdown",
         "tags": [
           "inputs",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/radio-cards",
+        "markdown": "https://uiarc.dev/components/radio-cards/markdown"
       }
     },
     {
@@ -4836,12 +4777,12 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/comment-thread",
-        "markdown": "https://uiarc.dev/components/comment-thread/markdown",
         "tags": [
           "data",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/comment-thread",
+        "markdown": "https://uiarc.dev/components/comment-thread/markdown"
       }
     },
     {
@@ -4855,7 +4796,9 @@
       "dependencies": [
         "motion"
       ],
-      "registryDependencies": [],
+      "registryDependencies": [
+        "https://uiarc.dev/r/arc-motion-tokens.json"
+      ],
       "files": [
         {
           "path": "registry/components/slot-text/slot-text.tsx",
@@ -4872,14 +4815,87 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/slot-text",
-        "markdown": "https://uiarc.dev/components/slot-text/markdown",
         "tags": [
           "special",
           "text",
           "numbers",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/slot-text",
+        "markdown": "https://uiarc.dev/components/slot-text/markdown"
+      }
+    },
+    {
+      "name": "wave-text",
+      "type": "registry:ui",
+      "title": "Wave text",
+      "description": "Letters ride a springy travelling wave on hover or in view, with wave, bounce, and scatter variants.",
+      "categories": [
+        "text"
+      ],
+      "dependencies": [
+        "motion"
+      ],
+      "registryDependencies": [],
+      "files": [
+        {
+          "path": "registry/components/wave-text/wave-text.tsx",
+          "type": "registry:component",
+          "target": "@components/arc/wave-text/wave-text.tsx"
+        },
+        {
+          "path": "registry/components/wave-text/wave-text.module.css",
+          "type": "registry:component",
+          "target": "@components/arc/wave-text/wave-text.module.css"
+        }
+      ],
+      "docs": "Docs and live preview: https://uiarc.dev/components/wave-text",
+      "meta": {
+        "tier": "free",
+        "kind": "component",
+        "tags": [
+          "text",
+          "motion",
+          "new"
+        ],
+        "docs": "https://uiarc.dev/components/wave-text",
+        "markdown": "https://uiarc.dev/components/wave-text/markdown"
+      }
+    },
+    {
+      "name": "kbd",
+      "type": "registry:ui",
+      "title": "Kbd",
+      "description": "Keyboard keys and shortcuts drawn as crisp key caps, \\u2318 or Ctrl by platform, that press down in sync when the shortcut is used.",
+      "categories": [
+        "data"
+      ],
+      "dependencies": [],
+      "registryDependencies": [],
+      "files": [
+        {
+          "path": "registry/components/kbd/kbd.tsx",
+          "type": "registry:component",
+          "target": "@components/arc/kbd/kbd.tsx"
+        },
+        {
+          "path": "registry/components/kbd/kbd.module.css",
+          "type": "registry:component",
+          "target": "@components/arc/kbd/kbd.module.css"
+        }
+      ],
+      "docs": "Docs and live preview: https://uiarc.dev/components/kbd",
+      "meta": {
+        "tier": "free",
+        "kind": "component",
+        "tags": [
+          "data",
+          "keyboard",
+          "shortcut",
+          "new"
+        ],
+        "docs": "https://uiarc.dev/components/kbd",
+        "markdown": "https://uiarc.dev/components/kbd/markdown"
       }
     },
     {
@@ -4912,14 +4928,14 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/toggle-group",
-        "markdown": "https://uiarc.dev/components/toggle-group/markdown",
         "tags": [
           "input",
           "toggle",
           "toolbar",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/toggle-group",
+        "markdown": "https://uiarc.dev/components/toggle-group/markdown"
       }
     },
     {
@@ -4934,7 +4950,9 @@
         "lucide-react",
         "motion"
       ],
-      "registryDependencies": [],
+      "registryDependencies": [
+        "https://uiarc.dev/r/arc-motion-tokens.json"
+      ],
       "files": [
         {
           "path": "registry/components/expandable-text/expandable-text.tsx",
@@ -4951,14 +4969,14 @@
       "meta": {
         "tier": "free",
         "kind": "component",
-        "docs": "https://uiarc.dev/components/expandable-text",
-        "markdown": "https://uiarc.dev/components/expandable-text/markdown",
         "tags": [
           "disclosure",
           "text",
           "motion",
           "new"
-        ]
+        ],
+        "docs": "https://uiarc.dev/components/expandable-text",
+        "markdown": "https://uiarc.dev/components/expandable-text/markdown"
       }
     },
     {
@@ -4970,7 +4988,6 @@
         "blocks"
       ],
       "dependencies": [
-        "@radix-ui/react-checkbox",
         "motion"
       ],
       "registryDependencies": [
@@ -4990,54 +5007,19 @@
           "path": "registry/blocks/signup-form/signup-form.module.css",
           "type": "registry:component",
           "target": "@components/arc/blocks/signup-form/signup-form.module.css"
-        },
-        {
-          "path": "registry/components/password-field/password-field.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/password-field/password-field.tsx"
-        },
-        {
-          "path": "registry/components/password-field/password-field.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/password-field/password-field.module.css"
-        },
-        {
-          "path": "registry/components/input/input.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/input/input.tsx"
-        },
-        {
-          "path": "registry/components/input/input.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/input/input.module.css"
-        },
-        {
-          "path": "registry/components/checkbox/checkbox.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/checkbox/checkbox.tsx"
-        },
-        {
-          "path": "registry/components/checkbox/checkbox.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/checkbox/checkbox.module.css"
-        },
-        {
-          "path": "registry/components/button/button.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.tsx"
-        },
-        {
-          "path": "registry/components/button/button.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.module.css"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/signup-form",
+      "docs": "Use this as the client side of an account flow. Supply an onSubmit handler that creates the account and handles server errors.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/signup-form",
-        "markdown": "https://uiarc.dev/components/blocks/signup-form/markdown"
+        "builtFrom": [
+          "Input",
+          "Password field",
+          "Checkbox",
+          "Button"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/signup-form"
       }
     },
     {
@@ -5049,11 +5031,9 @@
         "blocks"
       ],
       "dependencies": [
-        "lucide-react",
-        "motion"
+        "lucide-react"
       ],
       "registryDependencies": [
-        "https://uiarc.dev/r/arc-motion-tokens.json",
         "https://uiarc.dev/r/button.json"
       ],
       "files": [
@@ -5066,24 +5046,18 @@
           "path": "registry/blocks/logo-marquee/logo-marquee.module.css",
           "type": "registry:component",
           "target": "@components/arc/blocks/logo-marquee/logo-marquee.module.css"
-        },
-        {
-          "path": "registry/components/button/button.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.tsx"
-        },
-        {
-          "path": "registry/components/button/button.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.module.css"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/logo-marquee",
+      "docs": "Use this to show a collection of organizations or tools. Replace the sample marks with brands you have permission to represent.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/logo-marquee",
-        "markdown": "https://uiarc.dev/components/blocks/logo-marquee/markdown"
+        "builtFrom": [
+          "Motion",
+          "Button",
+          "Brand marks"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/logo-marquee"
       }
     },
     {
@@ -5095,7 +5069,6 @@
         "blocks"
       ],
       "dependencies": [
-        "@radix-ui/react-switch",
         "lucide-react",
         "motion"
       ],
@@ -5115,44 +5088,18 @@
           "path": "registry/blocks/plan-comparison/plan-comparison.module.css",
           "type": "registry:component",
           "target": "@components/arc/blocks/plan-comparison/plan-comparison.module.css"
-        },
-        {
-          "path": "registry/components/switch/switch.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/switch/switch.tsx"
-        },
-        {
-          "path": "registry/components/switch/switch.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/switch/switch.module.css"
-        },
-        {
-          "path": "registry/components/segmented-control/segmented-control.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/segmented-control/segmented-control.tsx"
-        },
-        {
-          "path": "registry/components/segmented-control/segmented-control.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/segmented-control/segmented-control.module.css"
-        },
-        {
-          "path": "registry/components/button/button.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.tsx"
-        },
-        {
-          "path": "registry/components/button/button.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.module.css"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/plan-comparison",
+      "docs": "Use this when people need to weigh plans side by side. Replace the sample features and prices with your current offering.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/plan-comparison",
-        "markdown": "https://uiarc.dev/components/blocks/plan-comparison/markdown"
+        "builtFrom": [
+          "Segmented control",
+          "Button",
+          "Motion"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/plan-comparison"
       }
     },
     {
@@ -5182,12 +5129,16 @@
           "target": "@components/arc/command-palette/command-palette.module.css"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/command-palette",
+      "docs": "Use it for product wide actions and navigation. Provide meaningful groups, icons, keyboard shortcuts, and handlers.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/command-palette",
-        "markdown": "https://uiarc.dev/components/blocks/command-palette/markdown"
+        "builtFrom": [
+          "Search",
+          "Keyboard navigation",
+          "Action list"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/command-palette"
       }
     },
     {
@@ -5217,29 +5168,18 @@
           "path": "registry/components/notification-center/notification-center.module.css",
           "type": "registry:component",
           "target": "@components/arc/notification-center/notification-center.module.css"
-        },
-        {
-          "path": "registry/components/avatar/avatar.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/avatar/avatar.tsx"
-        },
-        {
-          "path": "registry/components/avatar/avatar.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/avatar/avatar.module.css"
-        },
-        {
-          "path": "lib/arc-provider.tsx",
-          "type": "registry:lib",
-          "target": "@components/arc/lib/arc-provider.tsx"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/notification-center",
+      "docs": "Use it when updates need a persistent home instead of a brief toast. Connect read state to your data store.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/notification-center",
-        "markdown": "https://uiarc.dev/components/blocks/notification-center/markdown"
+        "builtFrom": [
+          "Popover",
+          "Badge",
+          "Action list"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/notification-center"
       }
     },
     {
@@ -5269,12 +5209,16 @@
           "target": "@components/arc/file-upload/file-upload.module.css"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/file-upload",
+      "docs": "Use it for documents or media when people need to see upload progress and recover from invalid files.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/file-upload",
-        "markdown": "https://uiarc.dev/components/blocks/file-upload/markdown"
+        "builtFrom": [
+          "File picker",
+          "Progress",
+          "Feedback"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/file-upload"
       }
     },
     {
@@ -5303,12 +5247,16 @@
           "target": "@components/arc/otp-input/otp-input.module.css"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/otp-input",
+      "docs": "Use it as part of verification after you have sent a code. Validate the code on your server.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/otp-input",
-        "markdown": "https://uiarc.dev/components/blocks/otp-input/markdown"
+        "builtFrom": [
+          "Input",
+          "Keyboard navigation",
+          "Validation"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/otp-input"
       }
     },
     {
@@ -5342,29 +5290,16 @@
           "path": "lib/media.ts",
           "type": "registry:lib",
           "target": "@components/arc/lib/media.ts"
-        },
-        {
-          "path": "registry/components/copy-button/copy-button.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/copy-button/copy-button.tsx"
-        },
-        {
-          "path": "registry/components/copy-button/copy-button.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/copy-button/copy-button.module.css"
-        },
-        {
-          "path": "lib/use-copy-feedback.ts",
-          "type": "registry:lib",
-          "target": "@components/arc/lib/use-copy-feedback.ts"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/changelog-feed",
+      "docs": "Use this for a product changelog page. Load entries from your release notes source and connect the subscribe control to your mailing list.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/changelog-feed",
-        "markdown": "https://uiarc.dev/components/blocks/changelog-feed/markdown"
+        "builtFrom": [
+          "Copy button"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/changelog-feed"
       }
     },
     {
@@ -5401,59 +5336,19 @@
           "path": "lib/media.ts",
           "type": "registry:lib",
           "target": "@components/arc/lib/media.ts"
-        },
-        {
-          "path": "registry/components/otp-input/otp-input.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/otp-input/otp-input.tsx"
-        },
-        {
-          "path": "registry/components/otp-input/otp-input.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/otp-input/otp-input.module.css"
-        },
-        {
-          "path": "registry/components/input/input.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/input/input.tsx"
-        },
-        {
-          "path": "registry/components/input/input.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/input/input.module.css"
-        },
-        {
-          "path": "registry/components/button/button.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.tsx"
-        },
-        {
-          "path": "registry/components/button/button.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.module.css"
-        },
-        {
-          "path": "registry/components/avatar/avatar.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/avatar/avatar.tsx"
-        },
-        {
-          "path": "registry/components/avatar/avatar.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/avatar/avatar.module.css"
-        },
-        {
-          "path": "lib/arc-provider.tsx",
-          "type": "registry:lib",
-          "target": "@components/arc/lib/arc-provider.tsx"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/sign-in",
+      "docs": "Use this as the entry to your app. Send and check codes through your auth provider, connect the passkey button to WebAuthn and the single sign-on buttons to OAuth; everything in the preview is simulated.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/sign-in",
-        "markdown": "https://uiarc.dev/components/blocks/sign-in/markdown"
+        "builtFrom": [
+          "Input",
+          "OTP input",
+          "Button",
+          "Avatar"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/sign-in"
       }
     },
     {
@@ -5473,8 +5368,8 @@
       "registryDependencies": [
         "https://uiarc.dev/r/arc-motion-tokens.json",
         "https://uiarc.dev/r/animated-counter.json",
-        "https://uiarc.dev/r/avatar.json",
         "https://uiarc.dev/r/avatar-group.json",
+        "https://uiarc.dev/r/avatar.json",
         "https://uiarc.dev/r/badge.json",
         "https://uiarc.dev/r/button.json",
         "https://uiarc.dev/r/progress.json"
@@ -5494,79 +5389,21 @@
           "path": "registry/blocks/page-header/page-header.module.css",
           "type": "registry:component",
           "target": "@components/arc/blocks/page-header/page-header.module.css"
-        },
-        {
-          "path": "registry/components/progress/progress.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/progress/progress.tsx"
-        },
-        {
-          "path": "registry/components/progress/progress.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/progress/progress.module.css"
-        },
-        {
-          "path": "registry/components/button/button.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.tsx"
-        },
-        {
-          "path": "registry/components/button/button.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.module.css"
-        },
-        {
-          "path": "registry/components/badge/badge.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/badge/badge.tsx"
-        },
-        {
-          "path": "registry/components/badge/badge.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/badge/badge.module.css"
-        },
-        {
-          "path": "registry/components/avatar-group/avatar-group.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/avatar-group/avatar-group.tsx"
-        },
-        {
-          "path": "registry/components/avatar-group/avatar-group.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/avatar-group/avatar-group.module.css"
-        },
-        {
-          "path": "registry/components/avatar/avatar.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/avatar/avatar.tsx"
-        },
-        {
-          "path": "registry/components/avatar/avatar.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/avatar/avatar.module.css"
-        },
-        {
-          "path": "lib/arc-provider.tsx",
-          "type": "registry:lib",
-          "target": "@components/arc/lib/arc-provider.tsx"
-        },
-        {
-          "path": "registry/components/animated-counter/animated-counter.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/animated-counter/animated-counter.tsx"
-        },
-        {
-          "path": "registry/components/animated-counter/animated-counter.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/animated-counter/animated-counter.module.css"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/page-header",
+      "docs": "Use this at the top of a project, repository, or record page. Connect breadcrumbs to your router, tab counts and status to your data, and Follow, Share update, New issue, and Archive to your API; every action in the preview is simulated.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/page-header",
-        "markdown": "https://uiarc.dev/components/blocks/page-header/markdown"
+        "builtFrom": [
+          "Button",
+          "Badge",
+          "Animated counter",
+          "Avatar group",
+          "Avatar",
+          "Progress"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/page-header"
       }
     },
     {
@@ -5599,24 +5436,13 @@
           "path": "registry/blocks/empty-states/empty-states-art.ts",
           "type": "registry:component",
           "target": "@components/arc/blocks/empty-states/empty-states-art.ts"
-        },
-        {
-          "path": "registry/components/button/button.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.tsx"
-        },
-        {
-          "path": "registry/components/button/button.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.module.css"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/empty-states",
+      "docs": "Use this for no results, offline, inbox zero and missing page moments. Wire each action to your real filter reset, retry, refresh or search; the preview simulates them locally.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/empty-states",
-        "markdown": "https://uiarc.dev/components/blocks/empty-states/markdown"
+        "docs": "https://uiarc.dev/components/blocks/empty-states"
       }
     },
     {
@@ -5647,44 +5473,18 @@
           "path": "registry/blocks/login-centered/login-centered.module.css",
           "type": "registry:component",
           "target": "@components/arc/blocks/login-centered/login-centered.module.css"
-        },
-        {
-          "path": "registry/components/otp-input/otp-input.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/otp-input/otp-input.tsx"
-        },
-        {
-          "path": "registry/components/otp-input/otp-input.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/otp-input/otp-input.module.css"
-        },
-        {
-          "path": "registry/components/input/input.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/input/input.tsx"
-        },
-        {
-          "path": "registry/components/input/input.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/input/input.module.css"
-        },
-        {
-          "path": "registry/components/button/button.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.tsx"
-        },
-        {
-          "path": "registry/components/button/button.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.module.css"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/login-centered",
+      "docs": "Use this as a full screen sign in page (pass fullScreen). Connect the passkey button to WebAuthn, the email step to your magic code sender, the code step to verification, and the SSO buttons to your OAuth routes; onSignIn receives the email, method and mode.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/login-centered",
-        "markdown": "https://uiarc.dev/components/blocks/login-centered/markdown"
+        "builtFrom": [
+          "Button",
+          "Input",
+          "OTP input"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/login-centered"
       }
     },
     {
@@ -5718,24 +5518,16 @@
           "path": "lib/media.ts",
           "type": "registry:lib",
           "target": "@components/arc/lib/media.ts"
-        },
-        {
-          "path": "registry/components/segmented-control/segmented-control.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/segmented-control/segmented-control.tsx"
-        },
-        {
-          "path": "registry/components/segmented-control/segmented-control.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/segmented-control/segmented-control.module.css"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/site-header",
+      "docs": "Use this as a starting point and replace the sample data with your own.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/site-header",
-        "markdown": "https://uiarc.dev/components/blocks/site-header/markdown"
+        "builtFrom": [
+          "Motion"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/site-header"
       }
     },
     {
@@ -5765,34 +5557,16 @@
           "path": "registry/blocks/site-footer/site-footer.module.css",
           "type": "registry:component",
           "target": "@components/arc/blocks/site-footer/site-footer.module.css"
-        },
-        {
-          "path": "registry/components/segmented-control/segmented-control.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/segmented-control/segmented-control.tsx"
-        },
-        {
-          "path": "registry/components/segmented-control/segmented-control.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/segmented-control/segmented-control.module.css"
-        },
-        {
-          "path": "registry/components/button/button.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.tsx"
-        },
-        {
-          "path": "registry/components/button/button.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.module.css"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/site-footer",
+      "docs": "Use this as a starting point and replace the sample data with your own.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/site-footer",
-        "markdown": "https://uiarc.dev/components/blocks/site-footer/markdown"
+        "builtFrom": [
+          "Motion"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/site-footer"
       }
     },
     {
@@ -5843,31 +5617,6 @@
           "target": "@components/arc/blocks/hero-section/hero-motion.ts"
         },
         {
-          "path": "registry/components/copy-button/copy-button.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/copy-button/copy-button.tsx"
-        },
-        {
-          "path": "registry/components/copy-button/copy-button.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/copy-button/copy-button.module.css"
-        },
-        {
-          "path": "lib/use-copy-feedback.ts",
-          "type": "registry:lib",
-          "target": "@components/arc/lib/use-copy-feedback.ts"
-        },
-        {
-          "path": "registry/components/button/button.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.tsx"
-        },
-        {
-          "path": "registry/components/button/button.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.module.css"
-        },
-        {
           "path": "registry/blocks/hero-section/hero-mesh.tsx",
           "type": "registry:component",
           "target": "@components/arc/blocks/hero-section/hero-mesh.tsx"
@@ -5913,62 +5662,24 @@
           "target": "@components/arc/blocks/hero-section/hero-lumen-data.ts"
         },
         {
-          "path": "registry/components/line-chart/line-chart.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/line-chart/line-chart.tsx"
-        },
-        {
-          "path": "registry/components/line-chart/line-chart.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/line-chart/line-chart.module.css"
-        },
-        {
           "path": "lib/media.ts",
           "type": "registry:lib",
           "target": "@components/arc/lib/media.ts"
-        },
-        {
-          "path": "registry/components/avatar/avatar.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/avatar/avatar.tsx"
-        },
-        {
-          "path": "registry/components/avatar/avatar.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/avatar/avatar.module.css"
-        },
-        {
-          "path": "lib/arc-provider.tsx",
-          "type": "registry:lib",
-          "target": "@components/arc/lib/arc-provider.tsx"
-        },
-        {
-          "path": "registry/components/segmented-control/segmented-control.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/segmented-control/segmented-control.tsx"
-        },
-        {
-          "path": "registry/components/segmented-control/segmented-control.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/segmented-control/segmented-control.module.css"
-        },
-        {
-          "path": "registry/components/sparkline/sparkline.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/sparkline/sparkline.tsx"
-        },
-        {
-          "path": "registry/components/sparkline/sparkline.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/sparkline/sparkline.module.css"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/hero-section",
+      "docs": "Use this as the first section of a landing page and replace the sample copy and data with your own. Events in the workflow preview are simulated.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/hero-section",
-        "markdown": "https://uiarc.dev/components/blocks/hero-section/markdown"
+        "builtFrom": [
+          "Button",
+          "Line chart",
+          "Sparkline",
+          "Segmented control",
+          "Avatar",
+          "Gradient mesh"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/hero-section"
       }
     },
     {
@@ -5998,34 +5709,16 @@
           "path": "registry/blocks/faq-section/faq-section.module.css",
           "type": "registry:component",
           "target": "@components/arc/blocks/faq-section/faq-section.module.css"
-        },
-        {
-          "path": "registry/components/segmented-control/segmented-control.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/segmented-control/segmented-control.tsx"
-        },
-        {
-          "path": "registry/components/segmented-control/segmented-control.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/segmented-control/segmented-control.module.css"
-        },
-        {
-          "path": "registry/components/search-field/search-field.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/search-field/search-field.tsx"
-        },
-        {
-          "path": "registry/components/search-field/search-field.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/search-field/search-field.module.css"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/faq-section",
+      "docs": "Use this as a starting point and replace the sample data with your own.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/faq-section",
-        "markdown": "https://uiarc.dev/components/blocks/faq-section/markdown"
+        "builtFrom": [
+          "Motion"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/faq-section"
       }
     },
     {
@@ -6064,84 +5757,16 @@
           "path": "lib/media.ts",
           "type": "registry:lib",
           "target": "@components/arc/lib/media.ts"
-        },
-        {
-          "path": "registry/components/textarea/textarea.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/textarea/textarea.tsx"
-        },
-        {
-          "path": "registry/components/textarea/textarea.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/textarea/textarea.module.css"
-        },
-        {
-          "path": "registry/components/segmented-control/segmented-control.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/segmented-control/segmented-control.tsx"
-        },
-        {
-          "path": "registry/components/segmented-control/segmented-control.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/segmented-control/segmented-control.module.css"
-        },
-        {
-          "path": "registry/components/input/input.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/input/input.tsx"
-        },
-        {
-          "path": "registry/components/input/input.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/input/input.module.css"
-        },
-        {
-          "path": "registry/components/copy-button/copy-button.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/copy-button/copy-button.tsx"
-        },
-        {
-          "path": "registry/components/copy-button/copy-button.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/copy-button/copy-button.module.css"
-        },
-        {
-          "path": "lib/use-copy-feedback.ts",
-          "type": "registry:lib",
-          "target": "@components/arc/lib/use-copy-feedback.ts"
-        },
-        {
-          "path": "registry/components/button/button.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.tsx"
-        },
-        {
-          "path": "registry/components/button/button.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.module.css"
-        },
-        {
-          "path": "registry/components/avatar/avatar.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/avatar/avatar.tsx"
-        },
-        {
-          "path": "registry/components/avatar/avatar.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/avatar/avatar.module.css"
-        },
-        {
-          "path": "lib/arc-provider.tsx",
-          "type": "registry:lib",
-          "target": "@components/arc/lib/arc-provider.tsx"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/contact-section",
+      "docs": "Use this as a starting point and replace the sample data with your own.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/contact-section",
-        "markdown": "https://uiarc.dev/components/blocks/contact-section/markdown"
+        "builtFrom": [
+          "Motion"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/contact-section"
       }
     },
     {
@@ -6176,12 +5801,15 @@
           "target": "@components/arc/blocks/blog-grid/blog-grid.module.css"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/blog-grid",
+      "docs": "Use this as the index of a blog, journal or news page. Load posts from your CMS into blog-grid-data.ts or the posts prop, pass getHref to link each card to its article route, and keep category and page in your URL through the controlled props.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/blog-grid",
-        "markdown": "https://uiarc.dev/components/blocks/blog-grid/markdown"
+        "builtFrom": [
+          "Avatar",
+          "Pagination"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/blog-grid"
       }
     },
     {
@@ -6216,12 +5844,15 @@
           "target": "@components/arc/blocks/comparison-table/comparison-table.module.css"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/comparison-table",
+      "docs": "Use this on a pricing or alternatives page. Describe your columns and feature rows in comparison-table-data.ts, mark your product with highlight, and point the cta at signup; stickyTop offsets the header under a fixed site header.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/comparison-table",
-        "markdown": "https://uiarc.dev/components/blocks/comparison-table/markdown"
+        "builtFrom": [
+          "Switch",
+          "Button"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/comparison-table"
       }
     },
     {
@@ -6259,24 +5890,16 @@
           "path": "registry/blocks/stats-band/stats-band-world.ts",
           "type": "registry:component",
           "target": "@components/arc/blocks/stats-band/stats-band-world.ts"
-        },
-        {
-          "path": "registry/components/segmented-control/segmented-control.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/segmented-control/segmented-control.tsx"
-        },
-        {
-          "path": "registry/components/segmented-control/segmented-control.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/segmented-control/segmented-control.module.css"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/stats-band",
+      "docs": "Use this under a hero or between sections to back a claim with numbers. Replace the sample stats in stats-band-data.ts.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/stats-band",
-        "markdown": "https://uiarc.dev/components/blocks/stats-band/markdown"
+        "builtFrom": [
+          "Segmented control"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/stats-band"
       }
     },
     {
@@ -6316,34 +5939,17 @@
           "path": "registry/blocks/cta-section/cta-section.module.css",
           "type": "registry:component",
           "target": "@components/arc/blocks/cta-section/cta-section.module.css"
-        },
-        {
-          "path": "registry/components/segmented-control/segmented-control.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/segmented-control/segmented-control.tsx"
-        },
-        {
-          "path": "registry/components/segmented-control/segmented-control.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/segmented-control/segmented-control.module.css"
-        },
-        {
-          "path": "registry/components/button/button.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.tsx"
-        },
-        {
-          "path": "registry/components/button/button.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/button/button.module.css"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/cta-section",
+      "docs": "Use this to ask for a trial, demo or signup. Pass href or onClick to each action; edit sample copy in cta-section-data.ts. Buttons in the preview confirm in place.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/cta-section",
-        "markdown": "https://uiarc.dev/components/blocks/cta-section/markdown"
+        "builtFrom": [
+          "Button",
+          "Segmented control"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/cta-section"
       }
     },
     {
@@ -6355,7 +5961,6 @@
         "blocks"
       ],
       "dependencies": [
-        "@radix-ui/react-switch",
         "lucide-react",
         "motion"
       ],
@@ -6385,44 +5990,16 @@
           "path": "registry/blocks/newsletter-signup/newsletter-signup.module.css",
           "type": "registry:component",
           "target": "@components/arc/blocks/newsletter-signup/newsletter-signup.module.css"
-        },
-        {
-          "path": "registry/components/switch/switch.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/switch/switch.tsx"
-        },
-        {
-          "path": "registry/components/switch/switch.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/switch/switch.module.css"
-        },
-        {
-          "path": "registry/components/segmented-control/segmented-control.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/segmented-control/segmented-control.tsx"
-        },
-        {
-          "path": "registry/components/segmented-control/segmented-control.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/segmented-control/segmented-control.module.css"
-        },
-        {
-          "path": "registry/components/animated-counter/animated-counter.tsx",
-          "type": "registry:component",
-          "target": "@components/arc/animated-counter/animated-counter.tsx"
-        },
-        {
-          "path": "registry/components/animated-counter/animated-counter.module.css",
-          "type": "registry:component",
-          "target": "@components/arc/animated-counter/animated-counter.module.css"
         }
       ],
-      "docs": "Docs and live preview: https://uiarc.dev/components/blocks/newsletter-signup",
+      "docs": "Use this to collect newsletter or waitlist emails. Pass onSubscribe to call your email provider and throw on failure; subscribing in the preview is simulated.",
       "meta": {
         "tier": "free",
         "kind": "block",
-        "docs": "https://uiarc.dev/components/blocks/newsletter-signup",
-        "markdown": "https://uiarc.dev/components/blocks/newsletter-signup/markdown"
+        "builtFrom": [
+          "Segmented control"
+        ],
+        "docs": "https://uiarc.dev/components/blocks/newsletter-signup"
       }
     }
   ]

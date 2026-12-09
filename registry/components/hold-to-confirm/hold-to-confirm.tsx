@@ -92,6 +92,7 @@ export function HoldToConfirm({ label, confirmedLabel = "Done", onConfirm, durat
     setHolding(true);
     onHoldChange?.(true);
     fill.current?.stop();
+    // motion: the fill runs for the hold duration, which is product logic.
     fill.current = animate(progress, 1, { duration: (1 - progress.get()) * duration / 1000, ease: "linear", onComplete: complete });
   }
 

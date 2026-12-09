@@ -39,7 +39,9 @@ for (const item of registry.items) {
   for (const dependency of prebuilt.dependencies ?? []) if (!isPackageName(dependency)) problems.push(`${item.name}: ${JSON.stringify(dependency)} is not an npm package name`);
   for (const file of item.files) {
     if (!(await exists(file.path))) { problems.push(`${item.name}: missing source ${file.path}`); continue; }
-    if (file.target !== installTarget(file.path)) problems.push(`${item.name}: ${file.path} targets ${file.target}, expected ${installTarget(file.path)}`);
+    // Fork: upstream's arc-skill (registry:file) installs into the user's ~/.claude/skills, not the project; the site's newer check allows it.
+    const homeFile = item.type === "registry:file" && file.target?.startsWith("~/");
+    if (!homeFile && file.target !== installTarget(file.path)) problems.push(`${item.name}: ${file.path} targets ${file.target}, expected ${installTarget(file.path)}`);
     const embedded = prebuilt.files?.find(entry => entry.path === file.path)?.content;
     // Fork: build-registry leaves out listed files that nothing in the item imports any more; check:built proves the output.
     if (embedded === undefined) continue;
@@ -57,7 +59,20 @@ for (const file of new Set(registry.items.flatMap(item => item.files.map(entry =
     exporters.get(name).add(folderOf(file));
   }
 }
-for (const [name, folders] of exporters) if (folders.size > 1) problems.push(`export name ${name} is exported by ${[...folders].sort().join(" and ")}`);
+// Fork: a name another item now owns may stay as an `@deprecated` alias in its old file (shortcut-recorder keeps Kbd and KbdProps
+// for code written before the kbd item); upstream's site ships it so. Only one folder may export the name without @deprecated.
+const deprecated = new Map();
+for (const file of new Set(registry.items.flatMap(item => item.files.map(entry => entry.path)))) {
+  if (!/\.tsx?$/.test(file) || !(await exists(file))) continue;
+  for (const match of (await readFile(file, "utf8")).matchAll(/@deprecated[^*]*\*\/\s*export\s+(?:const|type|function|interface)\s+([A-Za-z0-9_]+)/g)) {
+    if (!deprecated.has(match[1])) deprecated.set(match[1], new Set());
+    deprecated.get(match[1]).add(folderOf(file));
+  }
+}
+for (const [name, all] of exporters) {
+  const folders = new Set([...all].filter(folder => !deprecated.get(name)?.has(folder)));
+  if (folders.size > 1 || (folders.size === 0 && all.size > 1)) problems.push(`export name ${name} is exported by ${[...all].sort().join(" and ")}`);
+}
 
 if (problems.length) {
   console.error(`Registry check failed:\n${problems.map(problem => `  - ${problem}`).join("\n")}`);

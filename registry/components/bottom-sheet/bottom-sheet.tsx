@@ -48,7 +48,7 @@ const STRETCH = 120;
 const LOW_DIM = .78;
 
 const settle = motionTokens.spring.smooth;
-/** A flick keeps its velocity through the leave spring. Fork (MOTION.md): the leave uses the standard gesture spring (0.22s) instead of a longer 0.3s one. */
+/** Leaving runs on the same panel spring, so a flick keeps its velocity through it. Fork (MOTION.md): that spring is the 0.22s gesture spring with no bounce. */
 const leave = motionTokens.spring.smooth;
 const fade = { duration: motionTokens.duration.fast, ease: [...motionTokens.ease.standard] as [number, number, number, number] };
 

@@ -9,7 +9,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
 /** Components whose purpose is decoration (MOTION.md section 6). */
-const EFFECTS = new Set(["slot-text", "text-morph", "text-reveal", "in-view-title", "animated-counter", "elastic-slider", "text-shimmer"]);
+const EFFECTS = new Set(["slot-text", "text-morph", "text-reveal", "in-view-title", "animated-counter", "elastic-slider", "text-shimmer", "wave-text"]);
 
 /** Real exceptions: "<path>:<rule>" with the reason. */
 const ALLOW = new Map([

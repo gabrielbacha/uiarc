@@ -21,7 +21,7 @@ export interface ExpandingSearchItem {
 /**
  * A search that waits as an icon button until it is needed. Use it in headers and toolbars where a full field would crowd the layout.
  * The button widens into the field, results open beneath it, and Escape, choosing a result, or leaving the field empty folds it back into the icon.
- * Place it in the space the field may grow into; it fills that space's width and keeps the button on the `anchor` edge.
+ * Place it in the space the field may grow into; it fills that space's width and keeps the button on the `anchor` edge, or centered in it.
  */
 export interface ExpandingSearchProps {
   /** Names the button, the field, and the results, such as "Search projects and docs". */
@@ -36,8 +36,8 @@ export interface ExpandingSearchProps {
   /** The widest the field grows. It never grows past its container. */
   expandedWidth?: number;
   maxResults?: number;
-  /** The edge the button sits on; the field grows away from it. */
-  anchor?: "start" | "end";
+  /** Where the button sits: on the start or end edge, growing away from it, or in the middle, growing evenly to both sides. */
+  anchor?: "start" | "center" | "end";
   /** A short tip under the empty state. */
   emptyHint?: string;
   className?: string;

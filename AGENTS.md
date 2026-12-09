@@ -24,12 +24,22 @@ changes their motion: read `MOTION.md` before you change any component.
 
 ## Upstream
 
-- `origin` is `gabrielbacha/uiarc`, `upstream` is `kuratlielia/uiarc`. `main` holds the fork's changes.
-- To take new Arc releases: `git fetch upstream && git merge upstream/main`, fix conflicts by applying `MOTION.md` to the
-  incoming code, run `npm run build:registry` and `npm run check`, then commit and push. Conflicts in `public/r/*.json`
-  are generated files: take either side (`git checkout --ours public/r`) and let `build:registry` rewrite them. A new
-  upstream component starts with upstream's motion: bring it in line with `MOTION.md` before it lands in `main`
-  (`npm run check:motion` lists what is left).
+- `origin` is `gabrielbacha/uiarc`. Upstream Arc publishes to https://uiarc.dev; its GitHub repository
+  (`upstream`, `kuratlielia/uiarc`) only receives new items and lags the site (last change 2026-11-01 when the fork
+  caught up on 2026-12-10). The branch `upstream-site` is upstream as the site serves it, and is what `main` merges.
+- To take new Arc releases:
+  1. `git worktree add ../uiarc-site upstream-site` (or check the branch out elsewhere), then in it run
+     `node <this repo>/scripts/sync-site.mjs`. It writes every free item the site serves, restores source import
+     specifiers, checks that each file installs back to what the site serves, and refuses anything not free.
+  2. Commit there ("Sync from uiarc.dev (date)") and push `upstream-site`.
+  3. In `main`: `git merge upstream-site`. Fix conflicts by keeping the fork's calm version and carrying over the site's
+     non-motion changes (fixes, props, sizes, accessibility); read the site's diff for every changed folder
+     (`git diff <previous upstream-site> upstream-site -- registry/components/<name>`), since clean merges can bring
+     motion back too. Conflicts in `public/r/*.json` are generated: take ours and let `build:registry` rewrite them.
+  4. A new upstream component starts with upstream's motion: bring it in line with `MOTION.md` before it lands in
+     `main` (`npm run check:motion` lists what is left). The `skills/arc` files are the fork's own guidance where they
+     mention motion or install names; keep the fork's text.
+  5. `npm run build:registry`, `npm run check`, commit, push.
 - Keep fork changes in small commits by theme, so merges stay easy. Record each component change in `CHANGES-FORK.md`.
 
 ## GitHub Actions

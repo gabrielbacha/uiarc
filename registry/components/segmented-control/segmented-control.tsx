@@ -11,6 +11,8 @@ export interface SegmentedControlProps {
   label?: string;
   /** Called when the pointer or focus reaches an option, before it is chosen. Use it to start loading what that option shows. */
   onOptionIntent?: (value: string) => void;
+  /** Stretch to the container's width and share it equally between the segments, like an iOS segmented control on a phone. */
+  fullWidth?: boolean;
   className?: string;
 }
 
@@ -18,7 +20,7 @@ export interface SegmentedControlProps {
  * Fork (MOTION.md): one selection indicator per control, moved with a 160ms CSS transition of translate and width to the
  * measured selected option (the tabs pattern; no shared layout animation).
  */
-export default function SegmentedControl({ options, value, onValueChange, label, onOptionIntent, className }: SegmentedControlProps) {
+export default function SegmentedControl({ options, value, onValueChange, label, onOptionIntent, fullWidth, className }: SegmentedControlProps) {
   const id = useId();
   const reduced = useReducedMotionQuery();
   const track = useRef<HTMLDivElement>(null);
@@ -85,7 +87,7 @@ export default function SegmentedControl({ options, value, onValueChange, label,
     track.current?.querySelector<HTMLElement>(`[data-value="${CSS.escape(options[target].value)}"]`)?.focus({ preventScroll: true });
   };
 
-  return <div className={`${styles.root} ${className ?? ""}`} role="group" aria-label={label}>
+  return <div className={`${styles.root} ${className ?? ""}`} role="group" aria-label={label} data-full-width={fullWidth || undefined}>
     <div ref={track} className={styles.track}>
       <span ref={indicator} className={styles.selection} aria-hidden="true" />
       {options.map((option, index) => <button key={option.value} id={`${id}-${option.value}`} className={styles.button} type="button" data-value={option.value} aria-pressed={value === option.value} tabIndex={index === selectedIndex ? 0 : -1} onClick={() => onValueChange(option.value)} onKeyDown={onKeyDown} onPointerEnter={onOptionIntent ? () => onOptionIntent(option.value) : undefined} onFocus={onOptionIntent ? () => onOptionIntent(option.value) : undefined}>

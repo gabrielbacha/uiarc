@@ -38,7 +38,7 @@
 .itemToggle { display: grid; min-width: 0; flex: 1; gap: 4px; padding: 2px 0 0; border: 0; background: transparent; color: var(--foreground); text-align: left; font: inherit; cursor: pointer; }
 .itemTitle { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 20px; }
 .itemTitle strong { overflow: hidden; font-size: var(--text-sm); font-weight: 500; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
-.unreadDot { display: block; width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--foreground); animation: pop-in var(--duration-fast) var(--ease-out); }
+.unreadDot { display: block; width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--foreground); animation: dot-in var(--duration-fast) var(--ease-out); }
 .itemPreview { overflow: hidden; color: var(--text-secondary); font-size: var(--text-xs); line-height: var(--leading-body); text-overflow: ellipsis; white-space: nowrap; }
 .time { flex: none; padding-top: 4px; color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-body); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .details { padding-left: 47px; animation: fade-in var(--duration-standard) var(--ease-out); }
@@ -66,5 +66,6 @@
 @keyframes panel-close { to { opacity: 0; } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes pop-in { from { opacity: 0; scale: .6; } }
+@keyframes dot-in { from { opacity: 0; scale: .7; } }
 @media (max-width: 380px) { .header { padding: 20px 16px 16px; } .heading h2 { font-size: var(--text-lg); } .toolbar { align-items: flex-start; padding: 0 12px 12px; } .list { padding: 8px 5px; } .item { padding-inline: 7px; } .itemMain { gap: 7px; } .details { padding-left: 43px; } .itemActions { gap: 5px; } .itemActions button { padding-inline: 7px; } .markAll span { display: none; } .footer { padding-inline: 16px; } }
 @media (prefers-reduced-motion: reduce) { .panel[data-state="open"] { animation-name: fade-in; } .trigger, .bell, .close, .viewSwitch button, .markAll, .item, .itemActions button, .footer button { transition-duration: 0ms; } .badge, .unreadDot { animation: none; } .trigger[data-state="open"] .bell { transform: none; } .close:active, .markAll:active, .itemActions button:active, .footer button:active { scale: none; } }

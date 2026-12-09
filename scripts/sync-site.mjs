@@ -178,7 +178,7 @@ const kept = new Set(items.map(item => item.name));
 for (const item of before.items ?? []) if (!kept.has(item.name)) await rm(`public/r/${item.name}.json`, { force: true });
 
 // registry.json in the repository's own shape: the site adds a $schema to every item.
-const shaped = { ...registry, items: items.map(({ $schema: _schema, ...item }) => item) };
+const shaped = { ...registry, items: items.map(item => Object.fromEntries(Object.entries(item).filter(([key]) => key !== "$schema"))) };
 await writeFile("registry.json", `${JSON.stringify(shaped, null, 2)}\n`);
 
 if (mismatches.length) {

@@ -3,6 +3,7 @@
  * gestures, exits faster than entrances. Nothing here runs longer than 0.24s.
  */
 export const motionTokens = {
+  /** Fork (MOTION.md): interface motion stays at or under 220ms; exits are quicker than entries. */
   duration: { instant: 0.1, fast: 0.12, exit: 0.1, standard: 0.16, considered: 0.22 },
   ease: {
     /** The one entrance curve: fast start, soft landing. */

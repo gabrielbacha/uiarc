@@ -39,7 +39,7 @@
 .searchRow { position: relative; display: flex; height: var(--ms-h); align-items: center; gap: var(--space-2); margin: 0 -6px; padding: 0 8px 0 14px; }
 .searchRow::after { content: ""; position: absolute; right: 14px; bottom: 0; left: 14px; height: 1px; background: var(--border-subtle); }
 .searchIcon { flex: none; color: var(--text-muted); }
-.input { min-width: 0; height: 100%; flex: 1; padding: 0; border: 0; background: transparent; color: var(--foreground); font: inherit; font-size: var(--text-sm); letter-spacing: var(--tracking-body); outline: none; }
+.input { min-width: 0; height: 100%; flex: 1; padding: 0; border: 0; background: transparent; color: var(--foreground); font: inherit; font-size: var(--text-field); letter-spacing: var(--tracking-body); outline: none; }
 .input::placeholder { color: var(--text-muted); }
 .clear { display: grid; width: 24px; height: 24px; flex: none; place-items: center; padding: 0; border: 0; border-radius: var(--radius-pill); background: color-mix(in oklab, var(--foreground) 8%, transparent); color: var(--text-secondary); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 @media (hover: hover) and (pointer: fine) {

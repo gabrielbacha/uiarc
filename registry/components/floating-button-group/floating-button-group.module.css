@@ -74,5 +74,5 @@
 @media (prefers-reduced-motion: reduce) {
   .item, .item::before { transition: color var(--duration-instant) linear, background-color var(--duration-instant) linear, opacity var(--duration-instant) linear; }
   .item:active:not([aria-disabled="true"]), .item[data-icon-only]:active:not([aria-disabled="true"]) { scale: none; }
-  .sideTip, .sideTip[data-state="closed"] { transform: none; transition: opacity 90ms linear; }
+  .sideTip, .sideTip[data-state="closed"] { transform: none; transition: opacity var(--duration-instant) linear; }
 }

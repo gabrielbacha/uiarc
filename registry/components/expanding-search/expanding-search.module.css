@@ -4,6 +4,8 @@
    to the measured lane width (--es-width) and the control radius. */
 .shell { position: absolute; top: 0; right: 0; width: var(--control-height-md); height: 100%; overflow: hidden; border: 1px solid var(--border); border-radius: calc(var(--control-height-md) / 2); background: var(--surface); color: var(--text-secondary); pointer-events: auto; transition: width var(--duration-considered) var(--ease-out), border-radius var(--duration-considered) var(--ease-out), border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-standard) var(--ease-standard), transform var(--duration-fast) var(--ease-out); }
 .root[data-anchor="start"] .shell { right: auto; left: 0; }
+/* Centered, both edges are pinned and auto margins split the spare width, so the one width transition grows the field evenly. No second motion moves it. */
+.root[data-anchor="center"] .shell, .root[data-anchor="center"] .panel { left: 0; right: 0; margin-inline: auto; }
 .shell[data-expanded] { width: var(--es-width, 360px); border-radius: var(--radius-control); border-color: var(--border-strong); color: var(--foreground); }
 .shell:has(> .trigger:focus-visible), .shell:has(> .input:focus) { border-color: var(--foreground); box-shadow: 0 0 0 3px var(--focus-ring); color: var(--foreground); }
 @media (hover: hover) and (pointer: fine) {
@@ -17,7 +19,8 @@
 .trigger:focus-visible { outline: none; }
 /* The glass sits at the leading edge, so it is centered in the circle and rides that edge to its place in the open field. */
 .icon { position: absolute; top: calc(50% - 9px); left: calc(var(--control-height-md) / 2 - 10px); pointer-events: none; }
-.input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0 40px 0 38px; border: 0; background: transparent; color: var(--foreground); font: inherit; font-size: var(--text-sm); letter-spacing: var(--tracking-body); text-overflow: ellipsis; outline: none; opacity: 0; transition: opacity var(--duration-exit) var(--ease-exit); }
+/* Typed text uses the field size, 16px on phones, so focusing never zooms iOS Safari while the field opens. */
+.input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0 40px 0 38px; border: 0; background: transparent; color: var(--foreground); font: inherit; font-size: var(--text-field); letter-spacing: var(--tracking-body); text-overflow: ellipsis; outline: none; opacity: 0; transition: opacity var(--duration-exit) var(--ease-exit); }
 .shell[data-expanded] .input { opacity: 1; transition: opacity var(--duration-standard) var(--ease-out) 60ms; }
 .input:focus-visible { outline: none; }
 .input::placeholder { color: var(--text-muted); opacity: 1; }
@@ -28,6 +31,7 @@
 /* A floating layer as wide as the open field. Fork (MOTION.md): opens with a 120ms fade and .98 scale, closes at once. */
 .panel { position: absolute; z-index: 40; top: calc(100% + 8px); right: 0; overflow: hidden; transform-origin: top right; animation: panel-in var(--duration-fast) var(--ease-out); border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--shadow-floating); pointer-events: auto; }
 .root[data-anchor="start"] .panel { right: auto; left: 0; transform-origin: top left; }
+.root[data-anchor="center"] .panel { width: fit-content; transform-origin: top center; }
 .body { position: relative; width: calc(var(--es-width, 360px) - 2px); max-height: min(22rem, 60vh); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 6px; scrollbar-width: thin; }
 .listbox { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 4px; }
 .group { position: relative; }

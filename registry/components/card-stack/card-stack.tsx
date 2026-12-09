@@ -72,7 +72,7 @@ const clampUnit = (value: number) => Math.min(1, Math.max(0, value));
 /** Fork (MOTION.md): the throw keeps the release velocity on the standard gesture spring, and the card fades out sooner. */
 const throwSpring = motionTokens.spring.smooth;
 const fadeOut = { duration: motionTokens.duration.standard, delay: .06, ease: [...motionTokens.ease.exit] } as const;
-const reducedFade = { duration: .15, ease: "linear" } as const;
+const reducedFade = { duration: motionTokens.duration.fast, ease: "linear" } as const;
 
 function velocityOf(samples: { t: number; x: number; y: number }[], now: number): Point {
   const recent = samples.filter(sample => now - sample.t <= 80);

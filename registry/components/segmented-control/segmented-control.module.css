@@ -13,5 +13,9 @@
 .selection { position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 0; width: var(--seg-w, 0); translate: var(--seg-x, 0) 0; border: 1px solid var(--border); border-radius: calc(var(--radius-control) - 4px); background: var(--surface); box-shadow: var(--shadow-resting); pointer-events: none; }
 .selection[data-ready] { transition: translate var(--duration-standard) var(--ease-out), width var(--duration-standard) var(--ease-out); }
 .label { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; }
+/* fullWidth: the frame fills its container and the segments share it equally. A segment never shrinks below its label, so a crowded row still scrolls. */
+.root[data-full-width] { display: flex; width: 100%; }
+.root[data-full-width] .track { flex: 1; }
+.root[data-full-width] .button { flex: 1 1 0; min-width: max-content; }
 @media (max-width: 380px) { .button { padding: 0 10px; } }
 @media (prefers-reduced-motion: reduce) { .button, .selection[data-ready] { transition: none; } }

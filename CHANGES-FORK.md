@@ -2,6 +2,33 @@
 
 Changes from upstream Arc, newest at the top. The rules behind them are in `MOTION.md`.
 
+## Caught up with uiarc.dev (2026-12-10)
+
+Upstream's GitHub repository stopped receiving changes to existing items on 2026-11-01; the site kept publishing. The
+fork now tracks the site: `scripts/sync-site.mjs` writes it into the `upstream-site` branch, which `main` merges
+(AGENTS.md, "Upstream"). This first merge took in 149 changed files and three new items. Most site changes retuned
+motion the fork had already removed (spring and duration tokens, glides that land at once on keyboard moves, entry
+scales); those were dropped. Carried over:
+
+- **Compact scale.** Upstream's new default: smaller type, controls and radii, `--text-field` (16px on phones, so iOS never
+  zooms a focused field), and `data-arc-density="comfortable"` for the earlier scale. Fields across the library use
+  `--text-field`; chip-group, number-field, code-block, user-menu, json-viewer and hero-section follow the new sizes.
+- **Touch targets.** Close buttons in dialog, drawer, card and bottom-sheet stay 2rem with a 40px invisible ring on coarse
+  pointers; small buttons get 44px; chips fill the row gap; copy-button icon buttons get 40px.
+- **Props and exports.** segmented-control `fullWidth`; expanding-search `anchor="center"`; copy-button `CopyGlyph` (its
+  `pulse` and `reduced` props do nothing in the fork: there is no drawn tick); shortcut-recorder's `Kbd` renamed
+  `ShortcutKbd` (old names kept as deprecated aliases).
+- **Fixes.** The iOS copy fix in `use-copy-feedback`; json-viewer imports `writeClipboard` (upstream fixed the self-call the
+  fork had fixed); textarea `resize: none` on touch; button `touch-action: manipulation`; progress' completion colour waits
+  for the fill; password-strength and notification-center ticks pop from .7.
+- **New items.** `kbd`: still, with a plain CSS press. `wave-text`: an effects item; the fork stops its frame loop off
+  screen and under reduced motion, and sets `will-change` only while letters move. `arc-skill`: upstream's Claude skill,
+  with the fork's motion rules (`skills/arc/motion.md`, checklist, instructions) and `@gbarc` install names.
+- **Fork's own.** tooltip reads the warm (skip-delay) state when the pointer arrives instead of subscribing to it, so a
+  tooltip opening no longer re-renders every tooltip on the page (from Skillroom).
+- `check-registry.mjs` (upstream's older public copy) accepts `arc-skill`'s `~/.claude` targets and deprecated alias
+  exports, as the site does. 25 of 148 items depend on `motion`.
+
 ## Plumbing
 
 - `motion` 15 (upstream: 13). It runs transform and opacity animations natively in the browser, off the main thread.
