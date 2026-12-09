@@ -1,3 +1,11 @@
+> **This is gabrielbacha's fork of [Arc](https://github.com/kuratlielia/uiarc).** Same components and props, with calmer, cheaper motion: see [MOTION.md](./MOTION.md) for the rules and [CHANGES-FORK.md](./CHANGES-FORK.md) for what changed. Install from the fork with the `@gbarc` registry (below). Upstream docs at uiarc.dev still describe every prop.
+>
+> ```json
+> "registries": { "@gbarc": "https://raw.githubusercontent.com/gabrielbacha/uiarc/main/public/r/{name}.json" }
+> ```
+>
+> `pnpm dlx shadcn@latest add @gbarc/arc-foundation @gbarc/button`
+
 <p align="center">
   <a href="https://uiarc.dev">
     <picture>

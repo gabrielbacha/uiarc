@@ -1,9 +1,7 @@
 name: CI
 
+# Fork: checks run only by hand, to save the Actions quota (see AGENTS.md).
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
