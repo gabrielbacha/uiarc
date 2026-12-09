@@ -40,8 +40,8 @@ function ErrorIcon({ size }: { size: number }) {
  * small scale, 120ms); the tick is not drawn in. `pulse` (upstream: redraws the tick when the same value is copied twice) and
  * `reduced` (CSS handles reduced motion) are accepted and do nothing.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- pulse and reduced kept for upstream compatibility; see the doc above.
-export function CopyGlyph({ state, pulse = 0, size = 16, reduced = false }: { state: CopyFeedbackState; pulse?: number; size?: number; reduced?: boolean }) {
+// pulse and reduced stay in the type for upstream compatibility and are not read (see the doc above).
+export function CopyGlyph({ state, size = 16 }: { state: CopyFeedbackState; pulse?: number; size?: number; reduced?: boolean }) {
   return <span className={styles.glyph} style={{ width: size, height: size }} data-state={state} aria-hidden="true">
     <span className={styles.glyphLayer} data-state="idle" data-visible={state === "idle" || undefined}><CopyIcon size={size} /></span>
     <span className={styles.glyphLayer} data-state="copied" data-visible={state === "copied" || undefined}><CheckIcon size={size} /></span>
