@@ -24,7 +24,6 @@ export function Tabs({ value, defaultValue, onValueChange, className, ...props }
 
 export function TabsList({ className, ...props }: ComponentPropsWithoutRef<typeof TabsPrimitive.List>) {
   const { active } = useContext(TabsContext);
-  const reduced = useReducedMotionQuery();
   const indicator = useRef<HTMLSpanElement>(null);
   const shell = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
@@ -47,8 +46,8 @@ export function TabsList({ className, ...props }: ComponentPropsWithoutRef<typeo
     const left = frame.left + (scroll.scrollLeft > 1 ? 34 : 0);
     const right = frame.right - (scroll.scrollLeft < max - 1 ? 34 : 0);
     const delta = item.left < left ? item.left - left : item.right > right ? item.right - right : 0;
-    if (delta) scroll.scrollBy({ left: delta, behavior: reduced ? "instant" : "smooth" });
-  }, [reduced]);
+    if (delta) scroll.scrollBy({ left: delta, behavior: "auto" });
+  }, []);
   useLayoutEffect(() => {
     const frame = shell.current;
     const scroll = viewport.current;
@@ -82,7 +81,7 @@ export function TabsList({ className, ...props }: ComponentPropsWithoutRef<typeo
     observer.observe(content);
     return () => { cancelAnimationFrame(ready); observer.disconnect(); };
   }, [active]);
-  const scrollTabs = (direction: number) => viewport.current?.scrollBy({ left: direction * (viewport.current?.clientWidth ?? 0) * .75, behavior: reduced ? "instant" : "smooth" });
+  const scrollTabs = (direction: number) => viewport.current?.scrollBy({ left: direction * (viewport.current?.clientWidth ?? 0) * .75, behavior: "auto" });
   return <div ref={shell} className={styles.listShell} data-overflow={edges.overflow} data-left={edges.left} data-right={edges.right}>
     {edges.overflow && <button type="button" className={`${styles.scrollButton} ${styles.scrollLeft}`} aria-label="Scroll tabs left" disabled={!edges.left} onClick={() => scrollTabs(-1)}><NavArrowLeft width={17} height={17} aria-hidden="true"/></button>}
     <div ref={viewport} className={styles.viewport} onFocusCapture={event => { if (event.target instanceof HTMLElement && event.target.getAttribute("role") === "tab") reveal(event.target); }}>
@@ -100,17 +99,4 @@ export function TabsTrigger({ className, children, value, ...props }: ComponentP
 
 export function TabsContent({ className, ...props }: ComponentPropsWithoutRef<typeof TabsPrimitive.Content>) {
   return <TabsPrimitive.Content {...props} className={[styles.content, className].filter(Boolean).join(" ")}/>;
-}
-
-/** Whether the user asked for reduced motion; used only to pick instant scrolling for the tab strip. */
-function useReducedMotionQuery() {
-  const [reduced, setReduced] = useState(false);
-  useLayoutEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReduced(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
-  return reduced;
 }

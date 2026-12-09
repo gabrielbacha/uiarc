@@ -24,7 +24,9 @@ scales); those were dropped. Carried over:
 - **New items.** `kbd`: still, with a plain CSS press. `wave-text`: an effects item; the fork stops its frame loop off
   screen and under reduced motion, and sets `will-change` only while letters move. `arc-skill`: upstream's Claude skill,
   with the fork's motion rules (`skills/arc/motion.md`, checklist, instructions) and `@gbarc` install names.
-- **Fork's own.** search-field `hideLabel` (label for screen readers only) and `size="sm"` (toolbar size), from Skillroom.
+- **Fork's own.** tabs and segmented-control scroll their strip smoothly through CSS `scroll-behavior` under
+  `prefers-reduced-motion: no-preference` instead of a JS `matchMedia` hook (which broke under jsdom and ignored an
+  app's own reduced-motion setting). search-field `hideLabel` (label for screen readers only) and `size="sm"` (toolbar size), from Skillroom.
   tooltip reads the warm (skip-delay) state when the pointer arrives instead of subscribing to it, so a
   tooltip opening no longer re-renders every tooltip on the page (from Skillroom).
 - `check-registry.mjs` (upstream's older public copy) accepts `arc-skill`'s `~/.claude` targets and deprecated alias

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import styles from "./segmented-control.module.css";
 
 export interface Segment { value: string; label: string; /** Optional content after the label, such as a badge. */ accessory?: ReactNode; }
@@ -22,7 +22,6 @@ export interface SegmentedControlProps {
  */
 export default function SegmentedControl({ options, value, onValueChange, label, onOptionIntent, fullWidth, className }: SegmentedControlProps) {
   const id = useId();
-  const reduced = useReducedMotionQuery();
   const track = useRef<HTMLDivElement>(null);
   const indicator = useRef<HTMLSpanElement>(null);
 
@@ -62,7 +61,8 @@ export default function SegmentedControl({ options, value, onValueChange, label,
     return () => { node.removeEventListener("scroll", edges); observer?.disconnect(); };
   }, [options.length]);
 
-  // The selected option is always scrolled fully into view, with a little room so it clears the fade.
+  // The selected option is always scrolled fully into view, with a little room so it clears the fade. The first placement is
+  // instant; later ones follow the track's CSS scroll-behavior, smooth unless the user asked for reduced motion.
   const first = useRef(true);
   useEffect(() => {
     const node = track.current;
@@ -70,9 +70,9 @@ export default function SegmentedControl({ options, value, onValueChange, label,
     if (!node || !button || node.scrollWidth <= node.clientWidth) { first.current = false; return; }
     const room = 20, start = button.offsetLeft - room, end = button.offsetLeft + button.offsetWidth + room - node.clientWidth;
     const left = node.scrollLeft > start ? start : node.scrollLeft < end ? end : node.scrollLeft;
-    if (left !== node.scrollLeft) node.scrollTo({ left: Math.max(0, left), behavior: first.current || reduced ? "auto" : "smooth" });
+    if (left !== node.scrollLeft) node.scrollTo({ left: Math.max(0, left), behavior: first.current ? "instant" : "auto" });
     first.current = false;
-  }, [value, reduced]);
+  }, [value]);
 
   // Arrow keys, Home and End move the selection like a tab list; only the selected option is a tab stop.
   const selectedIndex = Math.max(0, options.findIndex(option => option.value === value));
@@ -95,17 +95,4 @@ export default function SegmentedControl({ options, value, onValueChange, label,
       </button>)}
     </div>
   </div>;
-}
-
-/** Whether the user asked for reduced motion; used only to pick instant scrolling for the track. */
-function useReducedMotionQuery() {
-  const [reduced, setReduced] = useState(false);
-  useLayoutEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReduced(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
-  return reduced;
 }
