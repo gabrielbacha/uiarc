@@ -201,7 +201,8 @@ export function DateRangePicker({ value, defaultValue = null, onChange, label = 
     weekday: new Intl.DateTimeFormat(locale, { weekday: "short" }),
     weekdayLong: new Intl.DateTimeFormat(locale, { weekday: "long" }),
   }), [locale]);
-  const format = useCallback((range: DateRange | null) => !range ? placeholder : sameDay(range.start, range.end) ? formatters.label.format(range.start) : formatters.label.formatRange(range.start, range.end), [formatters, placeholder]);
+  // Node and browsers put different thin spaces around the range dash; plain spaces keep server and client text equal.
+  const format = useCallback((range: DateRange | null) => !range ? placeholder : sameDay(range.start, range.end) ? formatters.label.format(range.start) : formatters.label.formatRange(range.start, range.end).replace(/[\u2009\u202f]/g, " "), [formatters, placeholder]);
 
   const count = compact ? 1 : 2;
   const visible = useMemo(() => Array.from({ length: count }, (_, index) => addMonths(view, index)), [count, view]);

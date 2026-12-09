@@ -42,7 +42,8 @@ dropdown-menu; calendar months swap at once; icons crossfade with opacity and sc
 the feedback.
 - date-range-picker, morph-select, phone-input: the trigger no longer morphs into the panel. The panel opens below the
   trigger (fade, 4px rise, .98 scale, 160ms) and closes at once; morph-select and phone-input have their search inside
-  the panel. This changes their layout slightly.
+  the panel. This changes their layout slightly. date-range-picker also replaces the thin spaces `formatRange` puts
+  around the dash with plain ones, since Node and browsers differ and the text no longer hides inside a client-only roll.
 - color-picker (motion: swatch reorder): the panel fades and scales in instead of a clip-path grow; no drop-shadow
   filter, number roll or invalid shake.
 - theme-switch (and the eclipse, split and rise variants, which share its files): sun and moon crossfade in CSS.
