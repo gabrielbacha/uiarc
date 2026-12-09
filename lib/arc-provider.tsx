@@ -15,6 +15,7 @@
  * Any component that accepts these props works, such as a locale-aware Link from next-intl or a React Router Link
  * wrapped to map `href` to `to`.
  */
+import { MotionConfig } from "motion/react";
 import { createContext, createElement, useContext, useMemo, type AnchorHTMLAttributes, type ComponentType, type ImgHTMLAttributes, type ReactNode, type Ref } from "react";
 
 /** The props Arc passes to a link: an href plus ordinary anchor attributes. */
@@ -61,7 +62,8 @@ interface ArcComponents {
   image: ArcImageComponent;
 }
 
-const ArcContext = createContext<ArcComponents>({ link: ArcAnchor, image: ArcImg });
+const ROOT: ArcComponents = { link: ArcAnchor, image: ArcImg };
+const ArcContext = createContext<ArcComponents>(ROOT);
 
 export interface ArcProviderProps {
   /** The link component Arc renders for navigation, such as next/link or your own wrapped Link. Defaults to `<a>`. */
@@ -71,11 +73,16 @@ export interface ArcProviderProps {
   children: ReactNode;
 }
 
-/** Sets the link and image components for every Arc component inside it. Nested providers inherit what they do not set. */
+/**
+ * Sets the link and image components for every Arc component inside it. Nested providers inherit what they do not set.
+ * Fork: also honours the user's reduced-motion setting for every `motion` animation inside it (MOTION.md section 5).
+ */
 export function ArcProvider({ link, image, children }: ArcProviderProps) {
   const parent = useContext(ArcContext);
   const value = useMemo(() => ({ link: link ?? parent.link, image: image ?? parent.image }), [link, image, parent]);
-  return <ArcContext.Provider value={value}>{children}</ArcContext.Provider>;
+  const content = <ArcContext.Provider value={value}>{children}</ArcContext.Provider>;
+  // The outermost provider sets reduced motion once; nested ones only change link and image.
+  return parent === ROOT ? <MotionConfig reducedMotion="user">{content}</MotionConfig> : content;
 }
 
 /** The link component from the nearest ArcProvider, or a plain anchor. */
