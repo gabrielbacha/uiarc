@@ -26,7 +26,10 @@ changes their motion: read `MOTION.md` before you change any component.
 
 - `origin` is `gabrielbacha/uiarc`, `upstream` is `kuratlielia/uiarc`. `main` holds the fork's changes.
 - To take new Arc releases: `git fetch upstream && git merge upstream/main`, fix conflicts by applying `MOTION.md` to the
-  incoming code, run `npm run build:registry` and `npm run check`, then commit and push.
+  incoming code, run `npm run build:registry` and `npm run check`, then commit and push. Conflicts in `public/r/*.json`
+  are generated files: take either side (`git checkout --ours public/r`) and let `build:registry` rewrite them. A new
+  upstream component starts with upstream's motion: bring it in line with `MOTION.md` before it lands in `main`
+  (`npm run check:motion` lists what is left).
 - Keep fork changes in small commits by theme, so merges stay easy. Record each component change in `CHANGES-FORK.md`.
 
 ## GitHub Actions

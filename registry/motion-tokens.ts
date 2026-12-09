@@ -25,8 +25,4 @@ export const motionTokens = {
   },
   /** Stagger steps in seconds. The fork only staggers inside effects components. */
   stagger: { char: 0.016, word: 0.04, line: 0.08, item: 0.035 },
-  /**
-   * @deprecated The fork does not animate blur (MOTION.md). Kept at 0 only until every use is removed; do not add new ones.
-   */
-  blur: { subtle: 0, soft: 0, text: 0 },
 } as const;

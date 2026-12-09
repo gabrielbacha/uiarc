@@ -41,6 +41,8 @@ for (const item of registry.items) {
     if (!(await exists(file.path))) { problems.push(`${item.name}: missing source ${file.path}`); continue; }
     if (file.target !== installTarget(file.path)) problems.push(`${item.name}: ${file.path} targets ${file.target}, expected ${installTarget(file.path)}`);
     const embedded = prebuilt.files?.find(entry => entry.path === file.path)?.content;
+    // Fork: build-registry leaves out listed files that nothing in the item imports any more; check:built proves the output.
+    if (embedded === undefined) continue;
     if (embedded !== await expected(file.path)) problems.push(`${item.name}: ${built} is out of date for ${file.path}`);
   }
 }

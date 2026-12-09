@@ -58,9 +58,10 @@ animation.
 
 ## 5. Reduced motion
 
-- `ArcProvider` wraps the app in `MotionConfig reducedMotion="user"`: `motion` turns movement into fades by itself.
 - `foundation.css` sets the movement durations to 0 under `prefers-reduced-motion: reduce`; opacity fades stay.
-- Components do not need their own `useReducedMotion` checks unless they run a gesture or a loop.
+- A component that still uses `motion` (gestures, effects) checks `useReducedMotion` itself and turns movement into a
+  fade or a jump. CSS-only components put their animation off in a `prefers-reduced-motion` rule. There is no app-wide
+  `MotionConfig`: it would make every item that includes `ArcProvider` depend on `motion`.
 
 ## 6. Effects components
 

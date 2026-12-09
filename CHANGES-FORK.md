@@ -8,6 +8,87 @@ Changes from upstream Arc, newest at the top. The rules behind them are in `MOTI
 - `scripts/build-registry.mjs` builds `public/r`; its output matches upstream's except that `registryDependencies` point at
   this fork and `motion` is listed only for items that import it.
 - CI runs by hand only.
+- The build ships only the files reachable by imports from an item's own folder, and lists a registry dependency on
+  another code item only when a file imports it. So `metric-card`, `billing-toggle` and others no longer install
+  `animated-counter` after dropping it. `check-registry.mjs` (upstream) skips files the build left out; `check:built`
+  proves the output.
+- `npm run check` includes `check:motion` (`scripts/check-motion.mjs`), which fails on blur, backdrop-filter,
+  `layoutId`, `layout`, `popLayout`, `whileHover`, `transition: all` and animated width or height outside the effects
+  components.
+- Result: 24 of 145 items depend on `motion` (upstream: all of them), each for a gesture (drag, swipe, scrub, hold) or
+  an effect.
+
+## Other components (by group)
+
+Same rules as the core components. "(motion: …)" names what still uses `motion`; every other item listed has no motion
+code. No public prop was removed; the props that no longer do anything are listed at the end.
+
+**Forms and inputs.** textarea, password-field, search-field, combobox, multi-select, money-input, tag-input,
+chip-group, file-dropzone, inline-edit, password-strength, shortcut-recorder, mention-input, rich-text-editor, rating:
+no digit rolls, word blur swaps, height or width presence, shakes, idle loops or gliding highlights; menus open in 120ms
+and close at once; messages fade in (opacity only); presses are CSS scale .96–.97 (some were .86–.94).
+- segmented-control, toggle-group (single): one indicator moved by CSS variables, like tabs. radio-group, radio-cards:
+  the checked item draws its own ring; nothing glides between items.
+- billing-toggle: CSS thumb; prices are plain formatted text (no `animated-counter`).
+- expanding-search: keeps a CSS width transition (220ms), since expanding is the component's purpose.
+- signature-pad: Clear empties the pad at once (the 0.56s wipe is gone).
+- number-field, scrub-input (motion: scrub rubber band); slider, range-histogram-slider, ruler-slider (motion: drag and
+  release velocity). Readouts are plain text; the limit kick and invalid shake are gone.
+
+**Actions, menus and pickers.** action-swap, action-button, split-button, button-group, floating-button-group,
+expanding-button-group, copy-button, icon-morph, reactions, context-menu, calendar, date-picker, time-picker: no label
+width morphs, per-letter morphs, blur swaps, bursts or stagger; context-menu and split-button menus follow
+dropdown-menu; calendar months swap at once; icons crossfade with opacity and scale at 120ms where the changed icon is
+the feedback.
+- date-range-picker, morph-select, phone-input: the trigger no longer morphs into the panel. The panel opens below the
+  trigger (fade, 4px rise, .98 scale, 160ms) and closes at once; morph-select and phone-input have their search inside
+  the panel. This changes their layout slightly.
+- color-picker (motion: swatch reorder): the panel fades and scales in instead of a clip-path grow; no drop-shadow
+  filter, number roll or invalid shake.
+- theme-switch (and the eclipse, split and rise variants, which share its files): sun and moon crossfade in CSS.
+- hold-to-confirm, confirm-morph (motion: the hold fill, as a transform); swipe-actions (motion: drag); user-menu
+  (motion: the mobile sheet drag; the desktop panel follows dropdown-menu).
+
+**Data display, tables and disclosure.** avatar-group, metric-card, empty-state, breadcrumb, pagination, tree-view,
+filter-toolbar, sortable-data-table, code-block, timeline, json-viewer, tree-table, chat-thread, comment-thread,
+scroll-area: no count-ups, row reorder or height animation, `layoutId` selection, draw-in on scroll or blur swaps; new
+messages and rows fade in (opacity only); chevrons rotate in CSS.
+- metric-card: the value is formatted text (no `animated-counter`).
+- expandable-card, expandable-text: height animates in CSS from a measured variable (220ms open, 160ms close), like
+  accordion.
+- hover-card: CSS, like popover. filter-toolbar: its menu is its own surface instead of growing out of the button.
+- image-compare (motion: drag): no backdrop-filter (the caption chip is a little more opaque instead).
+- reorderable-list, carousel, card-stack, bottom-sheet, resizable-panels (motion: drag, flick and throw with velocity;
+  decorative lifts, staggers and number rolls removed; throws settle in about 0.22s).
+- json-viewer: also fixes an upstream bug where its local `writeClipboard` called itself forever.
+
+**Charts.** sparkline, gauge, bar-chart, activity-heatmap, line-chart, donut-chart, streamgraph, brush-chart, ridgeline,
+treemap, waffle-chart, slope-chart (all no motion): no draw-in on view, count-up, morph on data change or idle pulse.
+Paths are memoised and rebuilt only when data or size changes; crosshair, cursor and tooltip move at once. brush-chart's
+brush still follows the pointer 1:1, with no spring when the window moves. line-chart's loading band still pulses while
+`loading` is set.
+
+**Effects** (kept on purpose, exempt from the motion check; per-frame work removed): text-shimmer is a CSS
+`background-position` loop that pauses off screen; text-morph, slot-text and animated-counter animate transform and
+opacity only (no blur, no width springs) and land at once off screen; elastic-slider's fill slides by transform instead
+of animating `clip-path`; text-reveal and in-view-title use an IntersectionObserver instead of scroll listeners.
+
+**Feedback.** alert, progress, skeleton, usage-meter, onboarding-checklist, stepper, countdown, announcement-bar,
+otp-input, command-palette, file-upload, notification-center, cookie-consent (all no motion): entrances are at most an
+opacity fade with a 4px rise; nothing collapses its height on exit; progress fills are CSS transforms; digits change at
+once; error shakes and idle pulses are gone. cookie-consent: the bar, panel and reopen button are separate surfaces
+instead of one shape morph. command-palette: CSS highlight on `aria-selected`. An uncontrolled alert calls `onDismiss`
+at once.
+
+**Blocks** (all no motion): no scroll-into-view entrances, staggered reveals, count-ups, `layoutId` morphs, backdrop
+blurs or hover zooms; steps and panels fade in after the first; headers are solid once scrolled.
+- blog-grid: the card-to-reader morph is replaced by an in-place reader panel that fades in.
+- logo-marquee: new prop `autoScroll`, off by default (a static row). When on, a CSS loop that pauses off screen, on
+  hover and under reduced motion.
+- hero-section: `HeroMesh` `speed` defaults to 0 (upstream 1), so the idle drift is opt-in.
+
+**Props that no longer do anything** (kept so upstream code compiles): hero-section `animateIn`, stats-band
+`duration`.
 
 ## Core components
 
@@ -30,7 +111,8 @@ item drops the dependency.
   close); the chevron rotates in CSS; no blur.
 - **switch** (no motion): the thumb moves with a CSS translate and stretches a little while pressed; no width spring or
   squash.
-- **checkbox**: unchanged apart from the new tokens.
+- **checkbox** (no motion): the fill scales in and the mark draws with CSS (`stroke-dashoffset` on a one-unit path);
+  check and dash swap at once instead of morphing.
 - **toast**: swipe kept; enter and exit are a short transform and opacity tween; text swaps at once (no blur crossfade,
   height morph or check-mark draw).
 - **toast-stack**: swipe and the transform-driven stack kept; heights change at once; icon, title, description and action
@@ -39,7 +121,8 @@ item drops the dependency.
   (border and shadow, nothing moves; on by default when `details` is set); the quick look is a plain dialog (fade and .98
   scale) instead of a shared-layout morph; no word stagger or backdrop blur.
 - **badge** (no motion): static; only colour transitions. No width spring or text crossfade.
-- **avatar**: the photo fades in without a blur; the status dot still pops.
+- **avatar** (no motion): the photo fades in without a blur; the status dot pops in with a CSS keyframe and leaves at
+  once.
 - **input** (no motion): helper and error copy fade in (opacity only); no height spring, word blur or digit roll.
 
 ## Foundation
@@ -48,4 +131,3 @@ item drops the dependency.
   spring 580ms → 220ms); one ease-out curve `cubic-bezier(.23,1,.32,1)` behind `enter`, `standard` and the new `out`; all
   springs `visualDuration` ≤ 0.22 with no bounce; `blur` tokens set to 0 and deprecated; new `--duration-exit`.
 - `foundation.css`: a reduced-motion block shortens the longer durations and stops the CSS spring.
-- `ArcProvider`: the outermost provider wraps the app in `MotionConfig reducedMotion="user"`.
