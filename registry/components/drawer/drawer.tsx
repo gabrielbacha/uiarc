@@ -59,25 +59,6 @@ const shadowOut: Transition = { duration: motionTokens.duration.standard, times:
 const leave: Transition = { default: { duration: motionTokens.duration.standard, ease: [...motionTokens.ease.standard] }, opacity: shadowOut };
 const flingOut: Transition = { default: { ...motionTokens.spring.smooth, visualDuration: motionTokens.duration.standard }, opacity: shadowOut };
 
-/** When the title or description changes while open, the new copy rises in and the old copy leaves upward. */
-function SwapText({ text }: { text: string }) {
-  const reduced = useReducedMotion();
-  return (
-    <AnimatePresence mode="popLayout" initial={false}>
-      <motion.span
-        key={text}
-        className={styles.swap}
-        initial={reduced ? false : { opacity: 0, y: "0.3em", filter: `blur(${motionTokens.blur.soft}px)` }}
-        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-        exit={reduced ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: "-0.3em", filter: `blur(${motionTokens.blur.subtle}px)`, transition: { duration: motionTokens.duration.fast, ease: [...motionTokens.ease.standard] } }}
-        transition={{ duration: motionTokens.duration.standard, ease: [...motionTokens.ease.enter] }}
-      >
-        {text}
-      </motion.span>
-    </AnimatePresence>
-  );
-}
-
 export function DrawerContent({
   title,
   description,
@@ -127,10 +108,10 @@ export function DrawerContent({
   const inner = <>
     <motion.div className={[styles.header, draggable ? styles.handle : ""].filter(Boolean).join(" ")} onPanStart={panStart} onPan={panMove} onPanEnd={panEnd}>
       <div>
-        <DialogPrimitive.Title className={styles.title}><SwapText text={title} /></DialogPrimitive.Title>
+        <DialogPrimitive.Title className={styles.title}>{title}</DialogPrimitive.Title>
         {description ? (
           <DialogPrimitive.Description className={styles.description}>
-            <SwapText text={description} />
+            {description}
           </DialogPrimitive.Description>
         ) : null}
       </div>

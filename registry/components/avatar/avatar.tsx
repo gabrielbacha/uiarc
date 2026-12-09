@@ -11,7 +11,7 @@ export function Avatar({ name, src, size = "md", status, className, ...props }: 
   const reduceMotion = !!useReducedMotion();
   const image = useRef<HTMLImageElement>(null);
   const [failedSrc, setFailedSrc] = useState<string>();
-  // A photo that is already decoded shows at once. One that is still loading waits, then fades in from a soft blur.
+  // A photo that is already decoded shows at once. One that is still loading waits, then fades in.
   useLayoutEffect(() => { const node = image.current; if (node && !node.complete) node.dataset.loading = ""; }, [src]);
   const showImage = src && failedSrc !== src;
   return <span {...props} className={[styles.avatar, styles[size], className].filter(Boolean).join(" ")} role="img" aria-label={`${name}${status ? `, ${status}` : ""}`}>

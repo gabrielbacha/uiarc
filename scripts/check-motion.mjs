@@ -9,7 +9,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
 /** Components whose purpose is decoration (MOTION.md section 6). */
-const EFFECTS = new Set(["wave-text", "slot-text", "text-morph", "text-reveal", "in-view-title", "animated-counter", "elastic-slider", "text-shimmer"]);
+const EFFECTS = new Set(["slot-text", "text-morph", "text-reveal", "in-view-title", "animated-counter", "elastic-slider", "text-shimmer"]);
 
 /** Real exceptions: "<path>:<rule>" with the reason. */
 const ALLOW = new Map([
@@ -17,14 +17,14 @@ const ALLOW = new Map([
 ]);
 
 const RULES = [
-  { id: "blur", test: line => /blur\(/.test(line) && !/\bblur\(\s*0(?:px)?\s*\)/.test(line), why: "animated or static blur filter" },
+  { id: "blur", test: line => /(?<![.\w])blur\(/.test(line) && !/\bblur\(\s*0(?:px)?\s*\)/.test(line), why: "animated or static blur filter" },
   { id: "backdrop-filter", test: line => /backdrop-filter\s*:(?!\s*none)/.test(line) || /backdropFilter/.test(line), why: "backdrop-filter" },
   { id: "layoutId", test: line => /\blayoutId\s*=/.test(line), why: "shared layout animation" },
   { id: "layout", test: line => /<motion\.[a-zA-Z]+[^>]*\slayout(?:=|\s|>|$)/.test(line) || /^\s*layout(?:="position"|=\{[^}]*\}|)\s*$/.test(line), why: "layout projection" },
   { id: "popLayout", test: line => /mode=["']popLayout["']/.test(line), why: "popLayout presence" },
   { id: "whileHover", test: line => /\bwhileHover\b/.test(line), why: "hover animation in JS" },
   { id: "transition-all", test: line => /transition\s*:\s*all\b/.test(line) || /transition-property\s*:\s*all\b/.test(line), why: "transition: all" },
-  { id: "size-animate", test: line => /animate\([^)]*\b(?:width|height)\b/.test(line) || /\b(?:animate|initial|exit)=\{\{[^}]*\b(?:height|width)\s*:/.test(line), why: "animated width or height" },
+  { id: "size-animate", test: line => /animate\(\s*(?:width|height)\b/.test(line) || /\b(?:animate|initial|exit)=\{\{[^}]*\b(?:height|width)\s*:/.test(line), why: "animated width or height" },
 ];
 
 const countMode = process.argv.includes("--count");

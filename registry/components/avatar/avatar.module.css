@@ -16,17 +16,16 @@
   pointer-events: none;
   border-radius: inherit;
   object-fit: cover;
-  transition: opacity var(--duration-standard) var(--ease-enter), filter var(--duration-standard) var(--ease-enter);
+  transition: opacity var(--duration-standard) var(--ease-out);
 }
 
 /* Set only while a photo is still downloading after mount, so cached photos never fade. */
 .avatar img[data-loading] {
   opacity: 0;
-  filter: blur(4px);
   transition: none;
 }
 
-.fallback { animation: avatar-fallback-in var(--duration-standard) var(--ease-enter) both; }
+.fallback { animation: avatar-fallback-in var(--duration-standard) var(--ease-out) both; }
 
 .sm { width: 28px; height: 28px; font-size: 10px; }
 .md { width: 36px; height: 36px; }

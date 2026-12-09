@@ -39,9 +39,8 @@
   letter-spacing: -.005em;
   line-height: 1;
   white-space: nowrap;
-  /* Clip keeps the corners clean while the badge morphs around swapped text. */
   overflow: clip;
-  transition: border-color var(--duration-standard) var(--ease-standard), background-color var(--duration-standard) var(--ease-standard), color var(--duration-standard) var(--ease-standard);
+  transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
 
 :global(:root[data-theme="dark"]) .badge { --badge-tint: 12%; --badge-ink: 94%; }

@@ -66,7 +66,7 @@ animation.
 
 These components exist to be decorative and are only used when someone picks them. They keep their animation, tagged with
 the category `effects`, but must not do work every frame when they are off screen, and no other component may depend on
-them: `wave-text`, `slot-text`, `text-morph`, `text-reveal`, `in-view-title`, `animated-counter`, `elastic-slider`,
+them: `slot-text`, `text-morph`, `text-reveal`, `in-view-title`, `animated-counter`, `elastic-slider`,
 `text-shimmer`.
 
 ## 7. Props
