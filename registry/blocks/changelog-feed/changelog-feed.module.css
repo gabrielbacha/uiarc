@@ -10,7 +10,7 @@
 
 /* Subscribe */
 .subscribeWrap { position: relative; flex: none; padding-top: 2px; }
-.subscribe { height: 38px; overflow: hidden; border: 1px solid var(--foreground); border-radius: var(--radius-pill); background: var(--foreground); color: var(--background); transition: background-color var(--duration-standard) var(--ease-standard), border-color var(--duration-standard) var(--ease-standard), color var(--duration-standard) var(--ease-standard); }
+.subscribe { width: max-content; height: 38px; overflow: hidden; border: 1px solid var(--foreground); border-radius: var(--radius-pill); background: var(--foreground); color: var(--background); transition: background-color var(--duration-standard) var(--ease-standard), border-color var(--duration-standard) var(--ease-standard), color var(--duration-standard) var(--ease-standard); }
 .subscribe[data-state="editing"] { border-color: var(--border-strong); background: var(--surface); color: var(--foreground); }
 .subscribe[data-state="done"] { border-color: var(--border); background: var(--surface-muted); color: var(--foreground); }
 .subscribe[data-error] { border-color: var(--danger); }
@@ -19,10 +19,11 @@
 .subscribeForm { display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 4px 0 15px; }
 .subscribeForm input { width: 188px; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--foreground); font: var(--text-sm)/1 var(--font-body); outline: none; }
 .subscribeForm input::placeholder { color: var(--text-muted); }
-.subscribeSubmit { display: grid; flex: none; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: var(--foreground); color: var(--background); cursor: pointer; outline: none; transition: transform var(--duration-instant) var(--ease-standard); }
-.subscribeSubmit:active { transform: scale(.94); }
+.subscribeSubmit { display: grid; flex: none; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: var(--foreground); color: var(--background); cursor: pointer; outline: none; transition: scale var(--duration-fast) var(--ease-out); }
+.subscribeSubmit:active { scale: .96; }
 .subscribeDone { display: inline-flex; align-items: center; gap: 7px; height: 100%; padding: 0 5px 0 13px; font-size: var(--text-sm); font-weight: 500; white-space: nowrap; }
-.drawnCheck { flex: none; color: var(--success); }
+.drawnCheck { flex: none; color: var(--success); animation: pop-in var(--duration-fast) var(--ease-out); }
+@keyframes pop-in { from { opacity: 0; scale: .6; } }
 .subscribeUndo { height: 26px; margin-left: 4px; padding: 0 10px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-secondary); font: 500 var(--text-xs)/1 var(--font-body); cursor: pointer; outline: none; transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard); }
 .subscribeNote { position: absolute; top: calc(100% + 7px); right: 6px; margin: 0; color: var(--text-muted); font-size: var(--text-xs); line-height: 16px; white-space: nowrap; }
 .subscribeNote[data-error] { color: var(--danger); }
@@ -31,12 +32,14 @@
 /* Filters */
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding: 6px 28px 20px; }
 .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.chip { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 13px 0 12px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: transparent; color: var(--text-secondary); font: 500 var(--text-sm)/1 var(--font-body); cursor: pointer; transition: background-color var(--duration-standard) var(--ease-standard), border-color var(--duration-standard) var(--ease-standard), color var(--duration-standard) var(--ease-standard), transform var(--duration-instant) var(--ease-standard); }
-.chip:active { transform: scale(.97); }
+.chip { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 13px 0 12px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: transparent; color: var(--text-secondary); font: 500 var(--text-sm)/1 var(--font-body); cursor: pointer; transition: background-color var(--duration-standard) var(--ease-standard), border-color var(--duration-standard) var(--ease-standard), color var(--duration-standard) var(--ease-standard), scale var(--duration-fast) var(--ease-out); }
+.chip:active { scale: .97; }
 .chip[aria-pressed="true"] { border-color: var(--foreground); background: var(--foreground); color: var(--background); }
-.chipMark { display: grid; flex: none; place-items: center; overflow: hidden; border-radius: 50%; background: var(--kind); transition: background-color var(--duration-standard) var(--ease-standard); }
-.chip[aria-pressed="true"] .chipMark { background: var(--mark); }
-.chipTick { display: grid; place-items: center; color: var(--tick); }
+/* Fork (MOTION.md): the mark changes size at once; only its tick pops in (120ms). */
+.chipMark { display: grid; width: 7px; height: 7px; flex: none; place-items: center; overflow: hidden; border-radius: 50%; background: var(--kind); transition: background-color var(--duration-standard) var(--ease-standard); }
+.chip[aria-pressed="true"] .chipMark { width: 16px; height: 16px; background: var(--mark); }
+.chipTick { display: grid; place-items: center; color: var(--tick); opacity: 0; scale: .4; transition: opacity var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out); }
+.chip[aria-pressed="true"] .chipTick { opacity: 1; scale: 1; }
 .chipCount { color: var(--text-muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; transition: color var(--duration-standard) var(--ease-standard); }
 .chip[aria-pressed="true"] .chipCount { color: color-mix(in srgb, var(--background) 62%, transparent); }
 .clear { height: 34px; padding: 0 8px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-secondary); font: 500 var(--text-sm)/1 var(--font-body); cursor: pointer; }
@@ -48,9 +51,7 @@
 .chip[data-kind="improved"], .kind[data-kind="improved"] { --kind: var(--text-muted); --mark: var(--background); --tick: var(--foreground); }
 .chip[data-kind="fixed"], .kind[data-kind="fixed"] { --kind: var(--success); --mark: var(--success); --tick: var(--background); }
 
-/* Rolling numbers */
-.roll { position: relative; display: inline-flex; overflow: hidden; font-variant-numeric: tabular-nums; }
-.roll > span { display: inline-block; }
+.number { font-variant-numeric: tabular-nums; }
 
 /* Month bar */
 .monthBar { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; padding: 10px 28px; border-block: 1px solid var(--border); }
@@ -61,8 +62,7 @@
 .monthCount { display: inline-flex; align-items: baseline; gap: 4px; color: var(--text-muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .monthNav { display: flex; flex: none; gap: 2px; padding: 3px; border-radius: var(--radius-pill); background: var(--surface-muted); }
 .monthNav button { position: relative; min-width: 42px; height: 28px; padding: 0 10px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-secondary); font: 500 var(--text-xs)/1 var(--font-body); cursor: pointer; transition: color var(--duration-standard) var(--ease-standard); }
-.monthNav button[aria-current="true"] { color: var(--foreground); }
-.monthPill { position: absolute; inset: 0; border-radius: var(--radius-pill); background: var(--surface); box-shadow: 0 0 0 1px var(--border), var(--shadow-resting); }
+.monthNav button[aria-current="true"] { background: var(--surface); box-shadow: 0 0 0 1px var(--border), var(--shadow-resting); color: var(--foreground); }
 .monthShort { position: relative; z-index: 1; }
 
 /* Feed */
@@ -82,9 +82,10 @@
 .kind i { width: 7px; height: 7px; border-radius: 50%; background: var(--kind); }
 .title { color: var(--foreground); font-size: var(--text-base); font-weight: 500; line-height: var(--leading-body); }
 .summary { max-width: 62ch; color: var(--text-secondary); font-size: var(--text-sm); line-height: var(--leading-body); }
-.chevron { display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; color: var(--text-muted); transition: color var(--duration-standard) var(--ease-standard); }
-.entry[data-open] .chevron { color: var(--foreground); }
-.panel { overflow: hidden; }
+.chevron { display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; color: var(--text-muted); transition: color var(--duration-standard) var(--ease-standard), transform var(--duration-standard) var(--ease-out); }
+.entry[data-open] .chevron { color: var(--foreground); transform: rotate(180deg); }
+.panel { animation: fade-in var(--duration-standard) var(--ease-out); }
+@keyframes fade-in { from { opacity: 0; } }
 .panelInner { padding: 0 72px 28px 156px; }
 .details { display: grid; gap: 6px; max-width: 62ch; margin: 0; padding: 0; list-style: none; }
 .details li { position: relative; padding-left: 16px; color: var(--text-secondary); font-size: var(--text-sm); line-height: var(--leading-body); }
@@ -133,6 +134,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .feed *, .feed *::before, .feed *::after { transition-duration: 0ms !important; }
-  .chip:active, .subscribeSubmit:active { transform: none; }
+  .chip:active, .subscribeSubmit:active { scale: none; }
+  .panel, .drawnCheck { animation: none; }
 }
 

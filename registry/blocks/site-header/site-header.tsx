@@ -1,13 +1,10 @@
 "use client";
 
-import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useId, useRef, useState } from "react";
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, HTMLAttributes, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from "react";
 import Image from "next/image";
-import { AnimatePresence, LayoutGroup, motion, useIsPresent, useReducedMotion } from "motion/react";
-import type { Transition, Variants } from "motion/react";
 import { ArrowRight, BookOpen, Boxes, ChevronDown, History, LayoutTemplate, Menu, MessagesSquare, Palette, PanelsTopLeft, Route, X } from "lucide-react";
 import SegmentedControl from "@/registry/components/segmented-control/segmented-control";
-import { motionTokens } from "@/lib/motion-tokens";
 import { photo } from "@/lib/media";
 import styles from "./site-header.module.css";
 
@@ -83,26 +80,9 @@ export interface SiteHeaderProps {
   className?: string;
 }
 
-type Bezier = [number, number, number, number];
-const enter = [...motionTokens.ease.enter] as Bezier;
-const standard = [...motionTokens.ease.standard] as Bezier;
-/** Duration based springs restated as stiffness and damping, so a retarget keeps the velocity already in flight. */
-const physical = (visualDuration: number, bounce: number): Transition => {
-  const root = 2 * Math.PI / (visualDuration * 1.2);
-  return { type: "spring", stiffness: root * root, damping: 2 * (1 - bounce) * root, mass: 1 };
-};
-const GROW = physical(.44, 0), SHRINK = physical(.34, 0), GLIDE = physical(.3, 0), SLIDE = physical(.4, 0);
-const HOVER_INTENT = 70, LEAVE_GRACE = 180, TRAVEL = 36;
+const HOVER_INTENT = 70, LEAVE_GRACE = 180;
 /** Matches the container query in site-header.module.css. */
 const COLLAPSE_BELOW = 760;
-
-/** Panel content slides in from the side of the newly opened item; opening from closed drops in from the bar. */
-const faceVariants: Variants = {
-  hidden: (direction: number) => ({ opacity: 0, x: direction * TRAVEL, y: direction ? 0 : -6, filter: `blur(${motionTokens.blur.subtle}px)` }),
-  shown: { opacity: 1, x: 0, y: 0, filter: "blur(0px)", transition: { x: SLIDE, y: SLIDE, opacity: { duration: motionTokens.duration.fast, ease: enter, delay: .02 }, filter: { duration: motionTokens.duration.standard, ease: enter } } },
-  gone: (direction: number) => ({ opacity: 0, x: direction * -TRAVEL * .6, filter: `blur(${motionTokens.blur.subtle}px)`, transition: { x: SLIDE, opacity: { duration: motionTokens.duration.instant, ease: standard }, filter: { duration: motionTokens.duration.instant, ease: standard } } }),
-};
-const fadeVariants: Variants = { hidden: { opacity: 0 }, shown: { opacity: 1, transition: { duration: motionTokens.duration.fast } }, gone: { opacity: 0, transition: { duration: motionTokens.duration.instant } } };
 
 export function ArcMark(props: { className?: string }) {
   return <svg className={props.className} viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -154,22 +134,9 @@ function useScrolled(threshold: number, container?: RefObject<HTMLElement | null
   return scrolled;
 }
 
-/** A panel face reports its natural height while current; a leaving face floats out of flow and turns inert. */
-function Face({ direction, reduced, onHeight, children }: { direction: number; reduced: boolean; onHeight: (height: number) => void; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const present = useIsPresent();
-  useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node || !present) return;
-    onHeight(node.offsetHeight);
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => onHeight(node.offsetHeight));
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [present, onHeight]);
-  return <motion.div ref={ref} className={styles.face} data-face="" data-leaving={present ? undefined : ""} inert={!present} custom={direction} variants={reduced ? fadeVariants : faceVariants} initial="hidden" animate="shown" exit="gone">
-    {children}
-  </motion.div>;
+/** One section's content inside the mega menu panel. */
+function Face({ children }: { children: ReactNode }) {
+  return <div className={styles.face} data-face="">{children}</div>;
 }
 
 type DestinationProps = Omit<HTMLAttributes<HTMLElement>, "onClick" | "children"> & { link: { href?: string; label: string }; onChoose: (event: ReactMouseEvent) => void; children: ReactNode };
@@ -182,8 +149,9 @@ function Destination({ link, onChoose, children, ...rest }: DestinationProps) {
 
 /**
  * A website header in three layouts. It sticks to the top and turns solid once the page scrolls, marks the current section
- * with an indicator that glides between links, opens springy mega menu panels whose content slides in from the side you
- * moved toward, and folds into a menu sheet on narrow containers.
+ * with an indicator, opens mega menu panels, and folds into a menu sheet on narrow containers. Fork (MOTION.md): no
+ * gliding hover or indicator (`layoutId`), no panel height spring or sliding blurred faces, no staggered sheet rows; the
+ * panel and the sheet fade in with CSS, the hover is a CSS background, and the header background is solid.
  */
 export const SiteHeader = forwardRef<HTMLElement, SiteHeaderProps>(function SiteHeader({
   variant = "mega",
@@ -202,13 +170,10 @@ export const SiteHeader = forwardRef<HTMLElement, SiteHeaderProps>(function Site
   className,
 }, ref) {
   const id = useId();
-  const reduced = !!useReducedMotion();
   const scrolled = useScrolled(scrollThreshold, scrollContainer);
   const [innerCurrent, setInnerCurrent] = useState(defaultCurrent);
   const current = currentProp ?? innerCurrent;
-  const [hovered, setHovered] = useState<string | null>(null);
   const [open, setOpen] = useState<{ value: string; direction: number } | null>(null);
-  const [panel, setPanel] = useState<{ height: number | null; grow: boolean }>({ height: null, grow: true });
   const [menuOpen, setMenuOpen] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const rootRef = useRef<HTMLElement | null>(null);
@@ -236,7 +201,6 @@ export const SiteHeader = forwardRef<HTMLElement, SiteHeaderProps>(function Site
       const to = items.findIndex(item => item.value === value);
       return { value, direction: from < 0 ? 0 : Math.sign(to - from) };
     });
-    if (!value) setPanel({ height: null, grow: true });
   }, [items]);
 
   const close = useCallback((restoreFocus = false) => {
@@ -338,9 +302,6 @@ export const SiteHeader = forwardRef<HTMLElement, SiteHeaderProps>(function Site
     unique[next]?.focus();
   }
 
-  // Growing carries a little life; shrinking settles without overshoot.
-  const onHeight = useCallback((height: number) => setPanel(previous => previous.height === height ? previous : { height, grow: previous.height === null || height > previous.height }), []);
-
   const actionNode = (action: SiteHeaderAction, kind: "secondary" | "primary", extra = "") => {
     const onClick = () => { action.onClick?.(); if (action.href) onNavigate?.({ label: action.label, href: action.href }); closeMenu(); };
     const cls = `${styles.action} ${styles[kind]} ${extra}`;
@@ -360,8 +321,7 @@ export const SiteHeader = forwardRef<HTMLElement, SiteHeaderProps>(function Site
     <div className={styles.inner} onPointerLeave={onRegionPointerLeave} onPointerEnter={onRegionPointerEnter}>
       <div className={styles.bar}>
         <div className={styles.brandSlot}>{brandNode}</div>
-        <LayoutGroup id={id}>
-          <nav className={styles.nav} aria-label={label} onKeyDown={onNavKeyDown} onPointerLeave={() => setHovered(null)}>
+          <nav className={styles.nav} aria-label={label} onKeyDown={onNavKeyDown}>
             <ul className={styles.navList}>
               {items.map(item => {
                 const isCurrent = current === item.value;
@@ -373,12 +333,11 @@ export const SiteHeader = forwardRef<HTMLElement, SiteHeaderProps>(function Site
                   "data-nav-item": "",
                   "data-current": isCurrent ? "" : undefined,
                   "data-open": isOpen ? "" : undefined,
-                  onPointerEnter: (event: ReactPointerEvent) => { if (event.pointerType === "mouse") setHovered(item.value); if (withPanel) onTriggerPointerEnter(event, item.value); else if (event.pointerType === "mouse" && open) closeTimer.current = window.setTimeout(() => openPanel(null), LEAVE_GRACE); },
-                  onFocus: () => setHovered(null),
+                  onPointerEnter: (event: ReactPointerEvent) => { if (withPanel) onTriggerPointerEnter(event, item.value); else if (event.pointerType === "mouse" && open) closeTimer.current = window.setTimeout(() => openPanel(null), LEAVE_GRACE); },
                 };
                 const decorations = <>
-                  {hovered === item.value && variant !== "centered" && <motion.span key={`hover-${variant}`} layoutId={`hover-${variant}`} className={styles.hover} transition={reduced ? { duration: 0 } : GLIDE} aria-hidden="true" />}
-                  {isCurrent && <motion.span key={`current-${variant}`} layoutId={`current-${variant}`} className={styles.indicator} transition={reduced ? { duration: 0 } : motionTokens.spring.morph} aria-hidden="true" />}
+                  {variant !== "centered" && <span className={styles.hover} aria-hidden="true" />}
+                  {isCurrent && <span className={styles.indicator} aria-hidden="true" />}
                 </>;
                 return <li key={item.value} className={styles.navCell}>
                   {withPanel
@@ -408,36 +367,26 @@ export const SiteHeader = forwardRef<HTMLElement, SiteHeaderProps>(function Site
               })}
             </ul>
           </nav>
-        </LayoutGroup>
         <div className={styles.actions}>
           {secondaryAction && actionNode(secondaryAction, "secondary", styles.wideOnly)}
           {primaryAction && actionNode(primaryAction, "primary")}
           <button ref={menuButtonRef} type="button" className={styles.menuButton} aria-expanded={menuOpen} aria-controls={`${id}-sheet`} aria-label={menuOpen ? "Close menu" : "Open menu"} onClick={() => { if (menuOpen) closeMenu(); else setMenuOpen(true); }}>
-            <AnimatePresence initial={false} mode="popLayout">
-              <motion.span key={menuOpen ? "close" : "open"} className={styles.menuIcon} initial={reduced ? { opacity: 0 } : { opacity: 0, rotate: menuOpen ? -45 : 45, scale: .8 }} animate={{ opacity: 1, rotate: 0, scale: 1 }} exit={reduced ? { opacity: 0 } : { opacity: 0, rotate: menuOpen ? 45 : -45, scale: .8 }} transition={reduced ? { duration: 0 } : { ...motionTokens.spring.snappy, opacity: { duration: motionTokens.duration.instant } }}>
-                {menuOpen ? <X size={20} strokeWidth={1.75} aria-hidden="true" /> : <Menu size={20} strokeWidth={1.75} aria-hidden="true" />}
-              </motion.span>
-            </AnimatePresence>
+            <span className={styles.menuIcon}>
+              {menuOpen ? <X size={20} strokeWidth={1.75} aria-hidden="true" /> : <Menu size={20} strokeWidth={1.75} aria-hidden="true" />}
+            </span>
           </button>
         </div>
       </div>
 
-      {hasPanels && <AnimatePresence>
-        {openItem?.links && <motion.div
-          key="panel"
+      {hasPanels && openItem?.links && <div
           id={`${id}-panel`}
           ref={panelRef}
           className={styles.panel}
           role="region"
           aria-label={openItem.label}
           onKeyDown={onPanelKeyDown}
-          initial={reduced ? { opacity: 0 } : { opacity: 0, y: -6, scale: .985 }}
-          animate={{ opacity: 1, y: 0, scale: 1, height: panel.height ?? "auto" }}
-          exit={reduced ? { opacity: 0, transition: { duration: motionTokens.duration.instant } } : { opacity: 0, y: -4, scale: .99, transition: { duration: motionTokens.duration.exit, ease: standard } }}
-          transition={reduced ? { duration: 0 } : { height: panel.grow ? GROW : SHRINK, y: GROW, scale: GROW, opacity: { duration: motionTokens.duration.fast, ease: enter } }}
         >
-          <AnimatePresence initial={false} custom={open?.direction ?? 0}>
-            <Face key={openItem.value} direction={open?.direction ?? 0} reduced={reduced} onHeight={onHeight}>
+            <Face key={openItem.value}>
               <div className={styles.faceGrid} data-featured={openItem.feature ? "" : undefined}>
                 <ul className={styles.panelLinks}>
                   {openItem.links.map(link => <li key={link.label}>
@@ -454,58 +403,43 @@ export const SiteHeader = forwardRef<HTMLElement, SiteHeaderProps>(function Site
                 </Destination>}
               </div>
             </Face>
-          </AnimatePresence>
-        </motion.div>}
-      </AnimatePresence>}
+        </div>}
     </div>
 
-    <AnimatePresence>
       {menuOpen && <>
-        <motion.div key="scrim" className={styles.scrim} onClick={() => closeMenu()} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : motionTokens.duration.standard, ease: standard }} aria-hidden="true" />
-        <motion.div
-          key="sheet"
-          id={`${id}-sheet`}
-          className={styles.sheet}
-          initial={reduced ? { opacity: 0 } : { height: 0 }}
-          animate={reduced ? { opacity: 1 } : { height: "auto" }}
-          exit={reduced ? { opacity: 0 } : { height: 0, transition: SHRINK }}
-          transition={reduced ? { duration: 0 } : GROW}
-        >
+        <div className={styles.scrim} onClick={() => closeMenu()} aria-hidden="true" />
+        <div id={`${id}-sheet`} className={styles.sheet}>
           <nav className={styles.sheetInner} aria-label={label}>
             <ul className={styles.sheetList}>
-              {items.map((item, index) => {
+              {items.map(item => {
                 const isCurrent = current === item.value;
                 const group = !!item.links?.length && variant === "mega";
                 const isExpanded = expanded === item.value;
-                const rowMotion = { initial: reduced ? false : { opacity: 0, y: -6 }, animate: { opacity: 1, y: 0 }, transition: { duration: motionTokens.duration.standard, ease: enter, delay: reduced ? 0 : .04 + index * motionTokens.stagger.item } } as const;
-                return <motion.li key={item.value} className={styles.sheetItem} {...rowMotion}>
+                return <li key={item.value} className={styles.sheetItem}>
                   {group ? <>
                     <button type="button" className={styles.sheetRow} data-current={isCurrent ? "" : undefined} aria-expanded={isExpanded} aria-controls={`${id}-group-${item.value}`} onClick={() => setExpanded(isExpanded ? null : item.value)}>
                       <span>{item.label}</span><ChevronDown className={styles.sheetChevron} size={18} strokeWidth={1.75} aria-hidden="true" />
                     </button>
-                    <AnimatePresence initial={false}>
-                      {isExpanded && <motion.div key="group" id={`${id}-group-${item.value}`} className={styles.sheetGroup} initial={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }} animate={reduced ? { opacity: 1 } : { height: "auto", opacity: 1 }} exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }} transition={reduced ? { duration: 0 } : { height: motionTokens.spring.smooth, opacity: { duration: motionTokens.duration.fast } }}>
+                      {isExpanded && <div id={`${id}-group-${item.value}`} className={styles.sheetGroup}>
                         <ul>{item.links!.map(link => <li key={link.label}>
                           <Destination link={link} className={styles.sheetLink} onChoose={() => choose({ label: link.label, href: link.href, section: item.value }, item.value)}>
                             {link.icon}<span>{link.label}</span>
                           </Destination>
                         </li>)}</ul>
-                      </motion.div>}
-                    </AnimatePresence>
+                      </div>}
                   </> : <Destination link={item} className={styles.sheetRow} data-current={isCurrent ? "" : undefined} aria-current={isCurrent ? "page" : undefined} onChoose={() => choose({ label: item.label, href: item.href, section: item.value }, item.value)}>
                     <span>{item.label}</span>{isCurrent && <span className={styles.sheetDot} aria-hidden="true" />}
                   </Destination>}
-                </motion.li>;
+                </li>;
               })}
             </ul>
-            {(secondaryAction || primaryAction) && <motion.div className={styles.sheetActions} initial={reduced ? false : { opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: motionTokens.duration.standard, ease: enter, delay: reduced ? 0 : .04 + items.length * motionTokens.stagger.item }}>
+            {(secondaryAction || primaryAction) && <div className={styles.sheetActions}>
               {secondaryAction && actionNode(secondaryAction, "secondary")}
               {primaryAction && actionNode(primaryAction, "primary")}
-            </motion.div>}
+            </div>}
           </nav>
-        </motion.div>
+        </div>
       </>}
-    </AnimatePresence>
   </header>;
 });
 

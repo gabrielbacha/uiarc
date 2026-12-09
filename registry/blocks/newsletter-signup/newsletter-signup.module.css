@@ -43,8 +43,13 @@
   background: var(--paper);
   box-shadow: var(--paper-shadow);
   transform-origin: 50% 0;
-  transition: background-color var(--duration-considered) var(--ease-standard);
+  transition: background-color var(--duration-considered) var(--ease-standard), transform var(--duration-standard) var(--ease-out);
 }
+/* The front issue sits flat; each one behind steps up 12px and shrinks a little so its top edge shows. */
+.issue[data-depth="1"] { transform: translateY(-12px) scale(.955); }
+.issue[data-depth="2"] { transform: translateY(-24px) scale(.91); }
+.issue[data-upcoming][data-depth="0"] { animation: issue-in var(--duration-standard) var(--ease-out); }
+@keyframes issue-in { from { opacity: 0; } }
 .issueSizer { visibility: hidden; box-shadow: none; }
 .issue[data-depth="1"] { background: var(--paper-back); box-shadow: none; }
 .issue[data-depth="2"] { background: var(--paper-far); box-shadow: none; }
@@ -98,8 +103,9 @@
 .input::placeholder { color: var(--text-muted); }
 .pill[data-done] .input { color: var(--text-secondary); }
 
-.submit { position: relative; display: inline-flex; height: 100%; min-height: 44px; flex: none; align-items: center; justify-content: center; border: 0; border-radius: 999px; padding: 0 20px; background: var(--foreground); color: var(--background); font: inherit; font-size: var(--text-sm); font-weight: 500; cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent; transition: background-color var(--duration-standard) var(--ease-standard), color var(--duration-standard) var(--ease-standard); }
+.submit { position: relative; display: inline-flex; height: 100%; min-height: 44px; flex: none; align-items: center; justify-content: center; border: 0; border-radius: 999px; padding: 0 20px; background: var(--foreground); color: var(--background); font: inherit; font-size: var(--text-sm); font-weight: 500; cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent; transition: background-color var(--duration-standard) var(--ease-standard), color var(--duration-standard) var(--ease-standard), scale var(--duration-fast) var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .submit[data-state="idle"]:hover, .submit[data-state="retry"]:hover { background: color-mix(in oklab, var(--foreground) 84%, var(--background)); } }
+.submit[data-state="idle"]:active, .submit[data-state="retry"]:active { scale: .97; }
 .submit[data-state="sending"] { cursor: progress; }
 .submit[data-state="done"] { background: color-mix(in oklab, var(--success) 13%, var(--surface)); color: var(--success); cursor: default; }
 .labels { display: inline-grid; place-items: center; }
@@ -171,5 +177,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pill, .submit, .input, .issue { transition: none; }
+  .issue[data-upcoming][data-depth="0"] { animation: none; }
+  .submit[data-state="idle"]:active, .submit[data-state="retry"]:active { scale: none; }
   .spinner { animation-duration: 1.6s; }
 }

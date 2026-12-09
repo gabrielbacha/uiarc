@@ -1,6 +1,4 @@
 import { useSyncExternalStore } from "react";
-import { useReducedMotion } from "motion/react";
-import type { Transition, Variants } from "motion/react";
 import { motionTokens } from "@/lib/motion-tokens";
 
 export type Bezier = [number, number, number, number];
@@ -10,22 +8,25 @@ export const ease = {
   inOut: [...motionTokens.ease.inOut] as Bezier,
 };
 
-/** The one entrance a hero plays: children rise in reading order, once. */
-export const heroGroup: Variants = { hidden: {}, shown: { transition: { staggerChildren: motionTokens.stagger.line, delayChildren: .04 } } };
-export const heroRise: Variants = {
-  hidden: { opacity: 0, y: 12, filter: `blur(${motionTokens.blur.subtle}px)` },
-  shown: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: .64, ease: ease.enter } },
-};
-export const heroFade: Variants = { hidden: { opacity: 0 }, shown: { opacity: 1, transition: { duration: motionTokens.duration.standard } } };
-
-export const instant: Transition = { duration: 0 };
-
-const noop = () => () => {};
 /**
- * Reduced motion, read only after hydration. The server cannot know the preference, so the first client render matches the
- * server's full motion markup and the reduced branch takes over on the next render, before anything has moved.
+ * Fork (MOTION.md): heroes no longer play a staggered, blurred entrance; their content is there on the first paint. These
+ * variant objects are kept, empty of motion, so older imports keep compiling.
+ * @deprecated No effect.
+ */
+export const heroGroup = { hidden: {}, shown: {} };
+/** @deprecated No effect; see `heroGroup`. */
+export const heroRise = { hidden: { opacity: 1 }, shown: { opacity: 1 } };
+/** @deprecated No effect; see `heroGroup`. */
+export const heroFade = { hidden: { opacity: 1 }, shown: { opacity: 1 } };
+
+export const instant = { duration: 0 } as const;
+
+const query = "(prefers-reduced-motion: reduce)";
+const subscribe = (notify: () => void) => { const list = window.matchMedia(query); list.addEventListener("change", notify); return () => list.removeEventListener("change", notify); };
+/**
+ * Reduced motion, read only in the browser. The server cannot know the preference, so the first client render matches the
+ * server's markup and the reduced branch takes over on the next render.
  */
 export function useHeroReducedMotion() {
-  const hydrated = useSyncExternalStore(noop, () => true, () => false);
-  return !!useReducedMotion() && hydrated;
+  return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches, () => false);
 }

@@ -1,18 +1,15 @@
 "use client";
 
-import { Fragment, useEffect, useId, useRef, useState } from "react";
-import type { FocusEvent, ReactNode, UIEvent } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode, UIEvent } from "react";
 import * as DropdownPrimitive from "@radix-ui/react-dropdown-menu";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion, type Transition, type Variants } from "motion/react";
 import { Archive, ArchiveRestore, Bell, BellOff, BellRing, CalendarDays, Check, ChevronRight, Circle, CircleAlert, CircleCheck, CircleDashed, Ellipsis, FileSpreadsheet, FileText, Film, Link2, Megaphone, PenTool, Plus, Presentation, type LucideIcon } from "lucide-react";
-import { AnimatedCounter } from "@/registry/components/animated-counter/animated-counter";
 import { Avatar } from "@/registry/components/avatar/avatar";
 import { AvatarGroup } from "@/registry/components/avatar-group/avatar-group";
 import { Badge } from "@/registry/components/badge/badge";
 import { Button } from "@/registry/components/button/button";
 import { Progress } from "@/registry/components/progress/progress";
-import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./page-header.module.css";
 import { writeClipboard } from "@/lib/use-copy-feedback";
 
@@ -37,7 +34,6 @@ const members = (["emma", "marcus", "ava", "sofia", "jasmine"] as const).map(key
 
 type Section = "overview" | "issues" | "updates" | "files";
 const sections: { value: Section; label: string }[] = [{ value: "overview", label: "Overview" }, { value: "issues", label: "Issues" }, { value: "updates", label: "Updates" }, { value: "files", label: "Files" }];
-const order = (section: Section) => sections.findIndex(item => item.value === section);
 
 type Issue = { id: string; title: string; owner: PersonId; label: string; fresh?: boolean };
 const startingIssues: Issue[] = [
@@ -90,44 +86,15 @@ const activity: { who: PersonId; text: string; time: string }[] = [
 type Notice = { key: number; text: string; tone: "success" | "error" | "neutral" };
 type MenuAction = { key: string; label: string; icon: ReactNode; onSelect: () => void; disabled?: boolean; separatorBefore?: boolean };
 
-const still: Transition = { duration: 0 };
-const quick: Transition = { duration: motionTokens.duration.fast, ease: [...motionTokens.ease.standard] };
-const blur = (px: number) => `blur(${px}px)`;
 const icon = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
+const scrollBehavior = (): ScrollBehavior => window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
-/** Panels slide a few pixels in the direction of the tab that was chosen. */
-const panelSlide: Variants = {
-  enter: (direction: number) => ({ opacity: 0, x: direction * 12 }),
-  center: { opacity: 1, x: 0, transition: { x: motionTokens.spring.smooth, opacity: { duration: motionTokens.duration.standard, ease: [...motionTokens.ease.enter] } } },
-  exit: (direction: number) => ({ opacity: 0, x: direction * -8, transition: { duration: motionTokens.duration.instant, ease: [...motionTokens.ease.standard] } }),
-};
-const panelFade: Variants = { enter: { opacity: 0, x: 0 }, center: { opacity: 1, x: 0, transition: { duration: motionTokens.duration.instant } }, exit: { opacity: 0, x: 0, transition: { duration: motionTokens.duration.instant } } };
-
-/** Rows open and close their own height, so the list closes the gap instead of jumping. */
-function rowMotion(reduce: boolean) {
-  return reduce
-    ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: motionTokens.duration.instant } }
-    : { initial: { opacity: 0, height: 0 }, animate: { opacity: 1, height: "auto" }, exit: { opacity: 0, height: 0 }, transition: { height: motionTokens.spring.smooth, opacity: { duration: motionTokens.duration.standard, ease: [...motionTokens.ease.standard] } } };
-}
-
-/** The overflow button never scales: it anchors the menu. A shared highlight glides between items under the pointer. */
-function OverflowMenu({ actions, reduce }: { actions: MenuAction[]; reduce: boolean }) {
-  const [highlight, setHighlight] = useState<{ top: number; height: number; glide: boolean } | null>(null);
-  const pointer = useRef(false);
-  const clearTimer = useRef(0);
-  useEffect(() => () => window.clearTimeout(clearTimer.current), []);
-  function onFocus(event: FocusEvent<HTMLDivElement>) {
-    const item = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('[role="menuitem"]') : null;
-    window.clearTimeout(clearTimer.current);
-    if (!item) { clearTimer.current = window.setTimeout(() => setHighlight(null), pointer.current ? 70 : 0); return; }
-    const glide = pointer.current;
-    setHighlight(current => ({ top: item.offsetTop, height: item.offsetHeight, glide: glide && current !== null }));
-  }
-  return <DropdownPrimitive.Root onOpenChange={open => { if (open) { window.clearTimeout(clearTimer.current); setHighlight(null); } }}>
+/** The overflow button never scales: it anchors the menu. Fork (MOTION.md): the highlight is a CSS background on the item. */
+function OverflowMenu({ actions }: { actions: MenuAction[] }) {
+  return <DropdownPrimitive.Root>
     <DropdownPrimitive.Trigger asChild><Button variant="secondary" size="sm" className={styles.iconButton} aria-label="More actions"><Ellipsis size={17} strokeWidth={1.75} aria-hidden="true" /></Button></DropdownPrimitive.Trigger>
     <DropdownPrimitive.Portal>
-      <DropdownPrimitive.Content className={styles.menu} align="end" sideOffset={6} collisionPadding={12} loop onFocus={onFocus} onPointerMoveCapture={() => { pointer.current = true; }} onKeyDownCapture={() => { pointer.current = false; }}>
-        <motion.span className={styles.highlight} aria-hidden="true" initial={false} animate={highlight ? { y: highlight.top, height: highlight.height, opacity: 1 } : { opacity: 0 }} transition={{ default: highlight?.glide && !reduce ? motionTokens.spring.snappy : still, opacity: { duration: reduce ? 0 : .08 } }} />
+      <DropdownPrimitive.Content className={styles.menu} align="end" sideOffset={6} collisionPadding={12} loop>
         {actions.map(action => <Fragment key={action.key}>
           {action.separatorBefore && <DropdownPrimitive.Separator className={styles.separator} />}
           <DropdownPrimitive.Item className={styles.item} disabled={action.disabled} onSelect={action.onSelect}>{action.icon}{action.label}</DropdownPrimitive.Item>
@@ -155,47 +122,40 @@ function OverviewPanel({ done, open }: { done: number; open: number }) {
   </div>;
 }
 
-function IssuesPanel({ issues, closing, reduce, onComplete, onReset, register }: { issues: Issue[]; closing: string[]; reduce: boolean; onComplete: (issue: Issue) => void; onReset: () => void; register: (id: string, node: HTMLButtonElement | null) => void }) {
-  const row = rowMotion(reduce);
+function IssuesPanel({ issues, closing, onComplete, onReset, register }: { issues: Issue[]; closing: string[]; onComplete: (issue: Issue) => void; onReset: () => void; register: (id: string, node: HTMLButtonElement | null) => void }) {
   return <>
     <ul className={styles.issues} aria-label="Open issues">
-      <AnimatePresence initial={false}>
         {issues.map(issue => {
           const isClosing = closing.includes(issue.id);
           const owner = people[issue.owner];
-          return <motion.li key={issue.id} className={styles.issue} data-fresh={issue.fresh || undefined} data-closing={isClosing || undefined} {...row}>
+          return <li key={issue.id} className={styles.issue} data-fresh={issue.fresh || undefined} data-closing={isClosing || undefined}>
             <div className={styles.issueInner}>
               <button ref={node => register(issue.id, node)} type="button" className={styles.check} aria-label={`Mark ${issue.id} done`} aria-disabled={isClosing || undefined} onClick={() => onComplete(issue)}>
-                <AnimatePresence initial={false} mode="popLayout">
-                  <motion.span key={isClosing ? "done" : "open"} className={styles.checkGlyph} initial={reduce ? { opacity: 0 } : { opacity: 0, scale: .5 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: reduce ? 1 : .5, transition: quick }} transition={reduce ? still : motionTokens.spring.snappy}>
-                    {isClosing ? <CircleCheck size={18} strokeWidth={1.75} aria-hidden="true" /> : <Circle size={18} strokeWidth={1.75} aria-hidden="true" />}
-                  </motion.span>
-                </AnimatePresence>
+                <span key={isClosing ? "done" : "open"} className={styles.checkGlyph}>
+                  {isClosing ? <CircleCheck size={18} strokeWidth={1.75} aria-hidden="true" /> : <Circle size={18} strokeWidth={1.75} aria-hidden="true" />}
+                </span>
               </button>
               <span className={styles.issueText}><span className={styles.issueId}>{issue.id}</span><span className={styles.issueTitle}>{issue.title}</span></span>
               <span className={styles.issueLabel}>{issue.label}</span>
               <Avatar name={owner.name} src={owner.src} size="sm" />
             </div>
-          </motion.li>;
+          </li>;
         })}
-      </AnimatePresence>
     </ul>
-    {issues.length === 0 && <motion.div className={styles.empty} initial={{ opacity: 0, y: reduce ? 0 : 6 }} animate={{ opacity: 1, y: 0 }} transition={reduce ? { duration: motionTokens.duration.instant } : motionTokens.spring.smooth}>
+    {issues.length === 0 && <div className={styles.empty}>
       <CircleCheck size={24} strokeWidth={1.75} aria-hidden="true" />
       <p>No open issues</p>
       <span>Everything in this project is done.</span>
       <Button variant="secondary" size="sm" onClick={onReset}>Restore sample issues</Button>
-    </motion.div>}
+    </div>}
   </>;
 }
 
-function UpdatesPanel({ updates, reduce }: { updates: Update[]; reduce: boolean }) {
-  const row = rowMotion(reduce);
+function UpdatesPanel({ updates }: { updates: Update[] }) {
   return <ol className={styles.updates} aria-label="Project updates">
-    <AnimatePresence initial={false}>
       {updates.map(update => {
         const author = people[update.author];
-        return <motion.li key={update.id} className={styles.update} data-fresh={update.fresh || undefined} {...row}>
+        return <li key={update.id} className={styles.update} data-fresh={update.fresh || undefined}>
           <article className={styles.updateInner}>
             <Avatar name={author.name} src={author.src} size="md" />
             <div>
@@ -203,9 +163,8 @@ function UpdatesPanel({ updates, reduce }: { updates: Update[]; reduce: boolean 
               <p>{update.body}</p>
             </div>
           </article>
-        </motion.li>;
+        </li>;
       })}
-    </AnimatePresence>
   </ol>;
 }
 
@@ -217,9 +176,15 @@ function FilesPanel() {
   })}</ul>;
 }
 
+/**
+ * Fork (MOTION.md): condensing swaps the breadcrumbs and the compact title at once (no blur or spring) and the intro
+ * closes without a height spring; folded actions hide at once; the tab indicator is one element moved by CSS from the
+ * measured active tab (no `layoutId`); panels, rows, the empty state and notices change at once, with short CSS fades;
+ * the overflow menu highlight is a CSS background; tab counts change without a count-up.
+ */
 export function PageHeader() {
   const id = useId();
-  const reduce = useReducedMotion() ?? false;
+  const indicator = useRef<HTMLSpanElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const secondary = useRef<HTMLDivElement>(null);
   const trailing = useRef<HTMLDivElement>(null);
@@ -229,9 +194,9 @@ export function PageHeader() {
   const toggles = useRef(new Map<string, HTMLButtonElement>());
   const timers = useRef(new Set<number>());
   const counters = useRef({ issue: 0, update: 0, notice: 0 });
-  const [view, setView] = useState<{ section: Section; direction: number }>({ section: "overview", direction: 1 });
+  const [section, setSection] = useState<Section>("overview");
   const [condensed, setCondensed] = useState(false);
-  const [layout, setLayout] = useState({ measured: false, collapsed: false, animate: false });
+  const [layout, setLayout] = useState({ measured: false, collapsed: false });
   const [following, setFollowing] = useState(false);
   const [archived, setArchived] = useState(false);
   const [sharing, setSharing] = useState<"idle" | "sending" | "sent">("idle");
@@ -242,7 +207,7 @@ export function PageHeader() {
   const [notice, setNotice] = useState<Notice | null>(null);
 
   // Only the header width is observed, so a label that grows (Follow to Following) never folds the button you just pressed.
-  // The first measurement applies at once; later width changes fold the actions with a spring.
+  // Fork (MOTION.md): the actions fold at once.
   useEffect(() => {
     const row = bar.current, folded = secondary.current, fixed = trailing.current;
     if (!row || !folded || !fixed || typeof ResizeObserver === "undefined") return;
@@ -250,7 +215,7 @@ export function PageHeader() {
       const room = row.clientWidth - folded.offsetWidth - fixed.offsetWidth - 16;
       setLayout(current => {
         const collapsed = current.measured && current.collapsed ? room < LEAD_RETURN : room < LEAD_MIN;
-        return current.measured && current.collapsed === collapsed ? current : { measured: true, collapsed, animate: current.measured };
+        return current.measured && current.collapsed === collapsed ? current : { measured: true, collapsed };
       });
     });
     observer.observe(row);
@@ -275,10 +240,30 @@ export function PageHeader() {
     if (!list || !tab) return;
     const start = tab.offsetLeft - 12;
     const end = tab.offsetLeft + tab.offsetWidth + 12 - list.clientWidth;
-    const behavior = reduce ? "auto" : "smooth";
+    const behavior = scrollBehavior();
     if (list.scrollLeft > start) list.scrollTo({ left: start, behavior });
     else if (list.scrollLeft < end) list.scrollTo({ left: end, behavior });
-  }, [view.section, reduce]);
+  }, [section]);
+
+  // The indicator follows the active tab: its place and width are measured and set as CSS variables.
+  useLayoutEffect(() => {
+    const list = tabList.current, mark = indicator.current;
+    if (!list || !mark) return;
+    const place = () => {
+      const tab = list.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
+      if (!tab) return;
+      mark.style.setProperty("--tab-x", `${tab.offsetLeft + 10}px`);
+      mark.style.setProperty("--tab-w", `${Math.max(0, tab.offsetWidth - 20)}`);
+    };
+    place();
+    // Only moves after the first placement animate, so the indicator never slides in on load.
+    const ready = requestAnimationFrame(() => { mark.dataset.ready = ""; });
+    if (typeof ResizeObserver === "undefined") return () => cancelAnimationFrame(ready);
+    const observer = new ResizeObserver(place);
+    observer.observe(list);
+    list.querySelectorAll('[role="tab"]').forEach(tab => observer.observe(tab));
+    return () => { cancelAnimationFrame(ready); observer.disconnect(); };
+  }, [section]);
 
   function later(run: () => void, delay: number) {
     const handle = window.setTimeout(() => { timers.current.delete(handle); run(); }, delay);
@@ -292,9 +277,9 @@ export function PageHeader() {
 
   /** Switching sections while condensed shows the top of the new panel and keeps the compact bar. */
   function selectSection(next: Section, reveal = false) {
-    setView(current => current.section === next ? current : { section: next, direction: order(next) > order(current.section) ? 1 : -1 });
+    setSection(next);
     const node = scroller.current;
-    if (node && (reveal || next !== view.section) && node.scrollTop > CONDENSE_AT + 1) node.scrollTop = CONDENSE_AT + 1;
+    if (node && (reveal || next !== section) && node.scrollTop > CONDENSE_AT + 1) node.scrollTop = CONDENSE_AT + 1;
   }
 
   function onScroll(event: UIEvent<HTMLDivElement>) {
@@ -303,7 +288,7 @@ export function PageHeader() {
   }
 
   function backToTop() {
-    scroller.current?.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    scroller.current?.scrollTo({ top: 0, behavior: scrollBehavior() });
     titleRef.current?.focus({ preventScroll: true });
   }
 
@@ -389,96 +374,84 @@ export function PageHeader() {
     { key: "archive", label: archived ? "Restore project" : "Archive project", icon: archived ? <ArchiveRestore {...icon} /> : <Archive {...icon} />, onSelect: toggleArchive },
   ];
 
-  /** Leaving copy fades fast; arriving copy settles on the smooth spring with a short blur. */
-  const swap = (entering: boolean): Transition => reduce ? still : { ...motionTokens.spring.smooth, opacity: { duration: entering ? motionTokens.duration.standard : motionTokens.duration.fast, ease: [...motionTokens.ease.standard], delay: entering ? .05 : 0 }, filter: { duration: entering ? motionTokens.duration.standard : motionTokens.duration.fast, ease: [...motionTokens.ease.standard] } };
-  const shown = { opacity: 1, y: 0, scale: 1, filter: blur(0) };
-
   return (
-    <TabsPrimitive.Root asChild value={view.section} onValueChange={value => selectSection(value as Section)}>
-      <section className={styles.frame} aria-labelledby={`${id}-title`} data-measured={layout.measured || undefined}>
+    <TabsPrimitive.Root asChild value={section} onValueChange={value => selectSection(value as Section)}>
+      <section className={styles.frame} aria-labelledby={`${id}-title`} data-measured={layout.measured || undefined} data-condensed={condensed || undefined}>
         <header className={styles.header}>
           <div ref={bar} className={styles.bar}>
             <div className={styles.lead}>
-              <motion.nav className={styles.crumbs} aria-label="Breadcrumb" inert={condensed} initial={false} animate={condensed ? { opacity: 0, y: -8, filter: blur(motionTokens.blur.subtle) } : shown} transition={swap(!condensed)}>
+              <nav className={styles.crumbs} aria-label="Breadcrumb" inert={condensed}>
                 <ol>
                   <li className={styles.rootCrumb}><button type="button" className={styles.crumb} onClick={() => openCrumb("Northline")}>Northline</button><ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" /></li>
                   <li><button type="button" className={styles.crumb} onClick={() => openCrumb("Projects")}>Projects</button><ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" /></li>
                   <li><span className={styles.current} aria-current="page">Checkout redesign</span></li>
                 </ol>
-              </motion.nav>
-              <motion.button type="button" className={styles.compact} inert={!condensed} aria-label="Checkout redesign, back to top" onClick={backToTop} initial={false} animate={condensed ? shown : { opacity: 0, y: 14, filter: blur(motionTokens.blur.soft) }} transition={swap(condensed)}>
+              </nav>
+              <button type="button" className={styles.compact} inert={!condensed} aria-label="Checkout redesign, back to top" onClick={backToTop}>
                 <span className={styles.compactTitle}>Checkout redesign</span>
                 <Badge className={styles.compactBadge} size="sm" tone={status.tone} dot>{status.label}</Badge>
-              </motion.button>
+              </button>
             </div>
 
             <div className={styles.actions}>
-              <motion.div className={styles.secondary} inert={layout.collapsed} initial={false} animate={layout.collapsed ? { width: 0, opacity: 0 } : { width: "auto", opacity: 1 }} transition={layout.animate && !reduce ? { width: motionTokens.spring.smooth, opacity: { duration: layout.collapsed ? motionTokens.duration.fast : motionTokens.duration.standard, ease: [...motionTokens.ease.standard], delay: layout.collapsed ? .04 : .08 } } : still}>
+              <div className={styles.secondary} inert={layout.collapsed} data-collapsed={layout.collapsed || undefined}>
                 <div ref={secondary} className={styles.secondaryInner}>
                   <Button variant="secondary" size="sm" onClick={toggleFollow}>{following ? <><BellRing {...icon} /> Following</> : <><Bell {...icon} /> Follow</>}</Button>
                   <Button variant="secondary" size="sm" loading={sharing === "sending"} disabled={archived} onClick={shareUpdate}>{sharing === "sent" ? <><Check {...icon} /> Shared</> : <><Megaphone {...icon} /> Share update</>}</Button>
                 </div>
-              </motion.div>
+              </div>
               <div ref={trailing} className={styles.trailing}>
-                <OverflowMenu actions={menuActions} reduce={reduce} />
+                <OverflowMenu actions={menuActions} />
                 <Button className={styles.create} size="sm" aria-label="New issue" disabled={archived} onClick={createIssue}><Plus {...icon} /><span className={styles.createText}>New issue</span></Button>
               </div>
             </div>
           </div>
 
-          <motion.div className={styles.intro} initial={false} animate={{ height: condensed ? 0 : "auto" }} transition={reduce ? still : motionTokens.spring.smooth}>
+          <div className={styles.intro}>
             <div className={styles.introInner}>
-              <motion.div className={styles.titleRow} initial={false} animate={condensed ? { opacity: 0, y: -10, scale: .62, filter: blur(motionTokens.blur.subtle) } : shown} transition={swap(!condensed)}>
+              <div className={styles.titleRow}>
                 <h2 ref={titleRef} id={`${id}-title`} className={styles.title} tabIndex={-1}>Checkout redesign</h2>
                 <Badge tone={status.tone} dot>{status.label}</Badge>
-              </motion.div>
-              <motion.div className={styles.details} initial={false} animate={condensed ? { opacity: 0, y: -6 } : { opacity: 1, y: 0 }} transition={swap(!condensed)}>
+              </div>
+              <div className={styles.details}>
                 <p className={styles.description}>Rebuilding mobile checkout around saved payment methods and a single review step, then rolling it out in stages from October 14.</p>
                 <div className={styles.meta}>
                   <AvatarGroup members={members} max={4} size="sm" label="Project members" />
                   <span>Led by <strong>Emma Collins</strong></span>
                   <span className={styles.metaIcon}><CalendarDays size={14} strokeWidth={1.75} aria-hidden="true" />Target Oct 14</span>
                 </div>
-              </motion.div>
+              </div>
             </div>
-          </motion.div>
+          </div>
 
-          <LayoutGroup id={id}>
-            <TabsPrimitive.List asChild aria-label="Project sections">
-              <motion.div ref={tabList} layoutScroll className={styles.tabs}>
+          <TabsPrimitive.List asChild aria-label="Project sections">
+              <div ref={tabList} className={styles.tabs}>
+                <span ref={indicator} className={styles.indicator} aria-hidden="true" />
                 {sections.map(item => {
                   const count = item.value === "issues" ? issues.length : item.value === "updates" ? updates.length : item.value === "files" ? files.length : null;
                   return <TabsPrimitive.Trigger key={item.value} value={item.value} className={styles.tab}>
                     <span className={styles.tabLabel}>{item.label}</span>
-                    {count !== null && <span className={styles.count}><AnimatedCounter value={count} /></span>}
-                    {view.section === item.value && <motion.span className={styles.indicator} layoutId="indicator" layoutDependency={view.section} transition={reduce ? still : motionTokens.spring.morph} aria-hidden="true" />}
+                    {count !== null && <span className={styles.count}>{count}</span>}
                   </TabsPrimitive.Trigger>;
                 })}
-              </motion.div>
-            </TabsPrimitive.List>
-          </LayoutGroup>
+              </div>
+          </TabsPrimitive.List>
         </header>
 
         <div ref={scroller} className={styles.scroller} onScroll={onScroll}>
-          <AnimatePresence initial={false} mode="popLayout" custom={view.direction}>
-            <TabsPrimitive.Content key={view.section} value={view.section} forceMount asChild>
-              <motion.div className={styles.panel} custom={view.direction} variants={reduce ? panelFade : panelSlide} initial="enter" animate="center" exit="exit">
-                {view.section === "overview" && <OverviewPanel done={done} open={issues.length} />}
-                {view.section === "issues" && <IssuesPanel issues={issues} closing={closing} reduce={reduce} onComplete={completeIssue} onReset={resetIssues} register={(key, node) => { if (node) toggles.current.set(key, node); else toggles.current.delete(key); }} />}
-                {view.section === "updates" && <UpdatesPanel updates={updates} reduce={reduce} />}
-                {view.section === "files" && <FilesPanel />}
-              </motion.div>
+            <TabsPrimitive.Content key={section} value={section} className={styles.panel}>
+                {section === "overview" && <OverviewPanel done={done} open={issues.length} />}
+                {section === "issues" && <IssuesPanel issues={issues} closing={closing} onComplete={completeIssue} onReset={resetIssues} register={(key, node) => { if (node) toggles.current.set(key, node); else toggles.current.delete(key); }} />}
+                {section === "updates" && <UpdatesPanel updates={updates} />}
+                {section === "files" && <FilesPanel />}
             </TabsPrimitive.Content>
-          </AnimatePresence>
         </div>
 
         <div className={styles.toastLayer} aria-hidden="true">
-          <AnimatePresence initial={false} mode="popLayout">
-            {notice && <motion.div key={notice.key} className={styles.toast} data-tone={notice.tone} initial={reduce ? { opacity: 0 } : { opacity: 0, y: 14, filter: blur(motionTokens.blur.soft) }} animate={{ opacity: 1, y: 0, filter: blur(0) }} exit={reduce ? { opacity: 0, transition: still } : { opacity: 0, y: 8, filter: blur(motionTokens.blur.subtle), transition: quick }} transition={reduce ? { duration: motionTokens.duration.instant } : { ...motionTokens.spring.snappy, opacity: { duration: motionTokens.duration.fast, ease: [...motionTokens.ease.standard] }, filter: { duration: motionTokens.duration.fast, ease: [...motionTokens.ease.standard] } }}>
+            {notice && <div key={notice.key} className={styles.toast} data-tone={notice.tone}>
               {notice.tone === "success" ? <Check {...icon} /> : notice.tone === "error" ? <CircleAlert {...icon} /> : null}
               <span>{notice.text}</span>
-            </motion.div>}
-          </AnimatePresence>
+            </div>}
         </div>
         <p className={styles.srOnly} role="status" aria-live="polite">{notice?.text}</p>
       </section>

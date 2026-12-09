@@ -1,12 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, type Transition, type Variants } from "motion/react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/registry/components/button/button";
 import { Checkbox } from "@/registry/components/checkbox/checkbox";
 import { Input } from "@/registry/components/input/input";
 import { PasswordField } from "@/registry/components/password-field/password-field";
-import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./signup-form.module.css";
 
 export interface SignupDetails {
@@ -29,7 +27,6 @@ export interface SignupFormProps {
 
 type Field = "name" | "email" | "password";
 type Step = "form" | "done";
-type StepCustom = { direction: number; reduce: boolean };
 
 const providers: Provider[] = ["Google", "Apple", "GitHub"];
 /** The official four-colour Google "G"; Apple and GitHub ship monochrome marks, drawn in currentColor. */
@@ -60,56 +57,12 @@ function passwordScore(password: string) {
 }
 const strengthLabel = ["", "Weak", "Fair", "Good", "Strong"];
 
-/** Steps cross over sideways out of a small blur; going back, they return from the other side. */
-const stepMotion: Variants = {
-  enter: ({ direction, reduce }: StepCustom) => reduce ? { opacity: 0 } : { opacity: 0, x: direction * 24, filter: `blur(${motionTokens.blur.soft}px)` },
-  center: ({ reduce }: StepCustom) => ({ opacity: 1, x: 0, filter: "blur(0px)", transition: reduce ? { duration: motionTokens.duration.instant } : { x: motionTokens.spring.smooth, opacity: { duration: motionTokens.duration.standard, ease: motionTokens.ease.enter, delay: .05 }, filter: { duration: motionTokens.duration.standard, ease: motionTokens.ease.enter } } }),
-  exit: ({ direction, reduce }: StepCustom) => reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, x: direction * -16, filter: `blur(${motionTokens.blur.soft}px)`, transition: { x: motionTokens.spring.smooth, opacity: { duration: motionTokens.duration.exit, ease: motionTokens.ease.standard }, filter: { duration: motionTokens.duration.exit } } },
-};
-const swap = (reduce: boolean) => ({
-  initial: reduce ? { opacity: 0 } : { opacity: 0, y: 6, filter: `blur(${motionTokens.blur.soft}px)` },
-  animate: { opacity: 1, y: 0, filter: "blur(0px)" },
-  exit: reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -4, filter: `blur(${motionTokens.blur.subtle}px)`, transition: { duration: motionTokens.duration.fast } },
-  transition: (reduce ? { duration: motionTokens.duration.instant } : { duration: motionTokens.duration.standard, ease: motionTokens.ease.enter }) as Transition,
-});
-
-/** The card follows its content on a spring only while the step changes; otherwise it stays auto, so field messages open without lag. */
-function useStepHeight(step: Step, reduce: boolean) {
-  const track = useRef<HTMLDivElement>(null);
-  const height = useMotionValue<number | "auto">("auto");
-  const measured = useRef(0);
-  const gliding = useRef(false);
-  const lastStep = useRef(step);
-  const glide = useCallback((to: number) => {
-    gliding.current = true;
-    animate(height, to, { ...motionTokens.spring.smooth, onComplete: () => { gliding.current = false; height.jump("auto"); } });
-  }, [height]);
-  useEffect(() => {
-    const node = track.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (!entry) return;
-      measured.current = entry.borderBoxSize?.[0]?.blockSize ?? node.offsetHeight;
-      if (gliding.current) glide(measured.current);
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [glide]);
-  useLayoutEffect(() => {
-    if (lastStep.current === step) return;
-    lastStep.current = step;
-    const current = height.get();
-    const from = typeof current === "number" ? current : measured.current;
-    const to = track.current?.offsetHeight ?? 0;
-    if (reduce || !from || !to) { gliding.current = false; height.jump("auto"); return; }
-    if (current === "auto") height.jump(from);
-    glide(to);
-  }, [step, reduce, height, glide]);
-  return { track, height };
-}
-
+/**
+ * Fork (MOTION.md): the form and the welcome step change at once (the new step fades in, opacity only) and the card takes
+ * its new height at once; no blur slide, text crossfades, height spring on the error, or drawn ring and tick. The success
+ * mark pops in over 120ms.
+ */
 export function SignupForm({ onSubmit, serverError, onProvider }: SignupFormProps) {
-  const reduce = !!useReducedMotion();
   const feedbackId = useId();
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -117,7 +70,8 @@ export function SignupForm({ onSubmit, serverError, onProvider }: SignupFormProp
   const doneRef = useRef<HTMLHeadingElement>(null);
   const timers = useRef<number[]>([]);
   const [step, setStep] = useState<Step>("form");
-  const [direction, setDirection] = useState(1);
+  // The form shows without an entrance; later steps fade in.
+  const [moved, setMoved] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -128,12 +82,11 @@ export function SignupForm({ onSubmit, serverError, onProvider }: SignupFormProp
   const [method, setMethod] = useState<"Email" | Provider>("Email");
   const [submitError, setSubmitError] = useState("");
   const [status, setStatus] = useState("");
-  const { track, height } = useStepHeight(step, reduce);
   const errors = getErrors(name, email, password);
   const score = passwordScore(password);
   const visibleError = (field: Field) => (touched[field] || submitted ? errors[field] : "");
   const passwordError = visibleError("password");
-  const custom: StepCustom = { direction, reduce };
+  const stepClass = moved ? `${styles.step} ${styles.enter}` : styles.step;
   const shownError = submitError || serverError || "";
   const feedback = passwordError ? { key: "error", text: passwordError } : password ? { key: `s${score}`, text: `${strengthLabel[Math.max(score, 1)]} password` } : { key: "hint", text: "Use 8 or more characters." };
 
@@ -147,7 +100,7 @@ export function SignupForm({ onSubmit, serverError, onProvider }: SignupFormProp
   function finish(how: "Email" | Provider) {
     setBusy(null);
     setMethod(how);
-    setDirection(1);
+    setMoved(true);
     setStep("done");
     setStatus(`Account created with ${how === "Email" ? "your email" : how}`);
   }
@@ -195,7 +148,7 @@ export function SignupForm({ onSubmit, serverError, onProvider }: SignupFormProp
     setTouched({ name: false, email: false, password: false });
     setSubmitted(false);
     setSubmitError("");
-    setDirection(-1);
+    setMoved(true);
     setStep("form");
     setStatus("Start again with new details");
     timers.current.push(window.setTimeout(() => nameRef.current?.focus(), 60));
@@ -205,11 +158,10 @@ export function SignupForm({ onSubmit, serverError, onProvider }: SignupFormProp
 
   return (
     <section className={styles.block} aria-label="Create an Arc account">
-      <motion.div className={styles.viewport} style={{ height }}>
-        <div ref={track} className={styles.track}>
-          <AnimatePresence mode="popLayout" initial={false} custom={custom}>
+      <div className={styles.viewport}>
+        <div className={styles.track}>
             {step === "form" ? (
-              <motion.div key="form" className={styles.step} custom={custom} variants={stepMotion} initial="enter" animate="center" exit="exit">
+              <div key="form" className={stepClass}>
                 <div className={styles.heading}><h2>Create your account</h2><p>Start with your work email. You can invite your team after.</p></div>
                 <div className={styles.sso} role="group" aria-label="Sign up with">
                   {providers.map(provider => <Button key={provider} type="button" variant="secondary" className={styles.ssoButton} aria-label={`Sign up with ${provider}`} loading={busy === provider} aria-disabled={(!!busy && busy !== provider) || undefined} onClick={() => continueWith(provider)}>
@@ -224,26 +176,24 @@ export function SignupForm({ onSubmit, serverError, onProvider }: SignupFormProp
                     <PasswordField ref={passwordRef} label="Password" name="password" autoComplete="new-password" value={password} onChange={event => setPassword(event.target.value)} onBlur={() => { if (password) markTouched("password"); }} aria-invalid={passwordError ? true : undefined} aria-describedby={feedbackId} readOnly={!!busy} />
                     <div className={styles.feedback}>
                       <span id={feedbackId} className={styles.feedbackText} data-error={passwordError ? true : undefined} role={passwordError ? "alert" : undefined}>
-                        <AnimatePresence mode="popLayout" initial={false}><motion.span key={feedback.key} {...swap(reduce)}>{feedback.text}</motion.span></AnimatePresence>
+                        <span key={feedback.key}>{feedback.text}</span>
                       </span>
                       <span className={styles.meter} data-level={score} aria-hidden="true">{[1, 2, 3, 4].map(bar => <span key={bar} data-on={bar <= score || undefined} />)}</span>
                     </div>
                   </div>
                   <div className={styles.updates}><Checkbox label="Email me product updates" checked={productUpdates} onCheckedChange={checked => setProductUpdates(checked === true)} disabled={!!busy} /></div>
-                  <AnimatePresence initial={false}>
-                    {shownError && <motion.div key="error" className={styles.row} initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={reduce ? { duration: 0 } : { height: motionTokens.spring.smooth, opacity: { duration: motionTokens.duration.fast } }}>
-                      <p className={styles.submitError} role="alert">{shownError}</p>
-                    </motion.div>}
-                  </AnimatePresence>
+                  {shownError && <div className={styles.row}>
+                    <p className={styles.submitError} role="alert">{shownError}</p>
+                  </div>}
                   <Button className={styles.wide} type="submit" loading={busy === "form"}>Create account</Button>
                 </form>
                 <p className={styles.legal}>By creating an account you agree to the <button type="button" className={styles.textButton} onClick={() => setStatus("Terms open in your app")}>Terms</button> and <button type="button" className={styles.textButton} onClick={() => setStatus("Privacy policy opens in your app")}>Privacy policy</button>.</p>
-              </motion.div>
+              </div>
             ) : (
-              <motion.div key="done" className={styles.step} custom={custom} variants={stepMotion} initial="enter" animate="center" exit="exit">
+              <div key="done" className={stepClass}>
                 <svg className={styles.success} viewBox="0 0 48 48" aria-hidden="true">
-                  <g transform="rotate(-90 24 24)"><motion.circle cx="24" cy="24" r="22.25" fill="none" stroke="currentColor" strokeWidth="1.5" initial={reduce ? false : { pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ pathLength: { duration: motionTokens.duration.considered, ease: motionTokens.ease.inOut, delay: .16 }, opacity: { duration: motionTokens.duration.instant, delay: .16 } }} /></g>
-                  <motion.path d="M15.5 24.5l5.5 5.5 11.5-12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" initial={reduce ? false : { pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ pathLength: { duration: motionTokens.duration.standard + .08, ease: motionTokens.ease.enter, delay: .5 }, opacity: { duration: motionTokens.duration.instant, delay: .5 } }} />
+                  <circle cx="24" cy="24" r="22.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                  <path d="M15.5 24.5l5.5 5.5 11.5-12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
                 <div className={styles.heading}><h2 ref={doneRef} tabIndex={-1}>Welcome, {firstName}</h2><p>Your account is ready. We sent a confirmation to <span className={styles.address}>{email.trim()}</span>.</p></div>
                 <dl className={styles.details}>
@@ -251,15 +201,14 @@ export function SignupForm({ onSubmit, serverError, onProvider }: SignupFormProp
                   <div><dt>Product updates</dt><dd>{productUpdates ? "On" : "Off"}</dd></div>
                 </dl>
                 <Button type="button" variant="secondary" className={styles.wide} onClick={reset}>Start over</Button>
-              </motion.div>
+              </div>
             )}
-          </AnimatePresence>
         </div>
-      </motion.div>
+      </div>
 
       <footer className={styles.footer}>
         <p className={styles.srOnly} role="status" aria-live="polite">{status}</p>
-        <span className={styles.status} aria-hidden="true"><AnimatePresence mode="popLayout" initial={false}><motion.span key={status} {...swap(reduce)}>{status}</motion.span></AnimatePresence></span>
+        <span className={styles.status} aria-hidden="true"><span>{status}</span></span>
         <span className={styles.switch}>Have an account? <button type="button" className={styles.textButton} onClick={() => setStatus("Sign in opens in your app")}>Sign in</button></span>
       </footer>
     </section>

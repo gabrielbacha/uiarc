@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import { Button } from "@/registry/components/button/button";
 import styles from "./logo-marquee.module.css";
@@ -23,6 +23,11 @@ export interface LogoMarqueeProps {
   brands?: LogoMarqueeBrand[];
   /** `color` shows each mark in its official colors; `mono` draws every mark in the text color. */
   tone?: LogoMarqueeTone;
+  /**
+   * Fork (MOTION.md): scrolls the row continuously, with a pause button. Off by default: the logos sit in one static,
+   * centered row. When on, the scroll is a CSS transform animation that pauses off screen, on hover, and under reduced motion.
+   */
+  autoScroll?: boolean;
 }
 
 const exampleBrands: LogoMarqueeBrand[] = [
@@ -67,9 +72,34 @@ export function LogoMarquee({
   description = "From the first idea to the final handoff, a familiar set of tools stays close to the work.",
   brands = exampleBrands,
   tone = "color",
+  autoScroll = false,
 }: LogoMarqueeProps) {
   const titleId = useId();
   const [paused, setPaused] = useState(false);
+  // The scroll runs only while the row is on screen.
+  const marquee = useRef<HTMLDivElement>(null);
+  const [onScreen, setOnScreen] = useState(false);
+  useEffect(() => {
+    const node = marquee.current;
+    if (!autoScroll || !node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => setOnScreen(!!entry?.isIntersecting));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [autoScroll]);
+
+  if (!autoScroll) {
+    return (
+      <section className={styles.section} data-tone={tone} aria-labelledby={titleId}>
+        <div className={styles.intro}>
+          <h2 id={titleId}>{title}</h2>
+          <p>{description}</p>
+        </div>
+        <div className={`${styles.marquee} ${styles.static}`}>
+          <BrandList brands={brands} tone={tone} />
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className={styles.section} data-tone={tone} aria-labelledby={titleId}>
@@ -78,8 +108,8 @@ export function LogoMarquee({
         <p>{description}</p>
       </div>
 
-      <div className={styles.marquee} role="region" aria-label="Illustrative tool logos">
-        <div className={`${styles.track}${paused ? ` ${styles.paused}` : ""}`}>
+      <div ref={marquee} className={styles.marquee} role="region" aria-label="Illustrative tool logos">
+        <div className={`${styles.track}${paused || !onScreen ? ` ${styles.paused}` : ""}`}>
           <BrandList brands={brands} tone={tone} />
           <BrandList brands={brands} tone={tone} duplicate />
         </div>

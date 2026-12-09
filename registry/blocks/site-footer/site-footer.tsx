@@ -1,12 +1,10 @@
 "use client";
 
-import { forwardRef, useId, useLayoutEffect, useRef, useState } from "react";
+import { forwardRef, useId, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowUpRight, Check } from "lucide-react";
 import { Button } from "@/registry/components/button/button";
 import SegmentedControl from "@/registry/components/segmented-control/segmented-control";
-import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./site-footer.module.css";
 
 export type SiteFooterVariant = "columns" | "minimal" | "logo";
@@ -54,9 +52,6 @@ export interface SiteFooterProps {
   className?: string;
 }
 
-type Bezier = [number, number, number, number];
-const enter = [...motionTokens.ease.enter] as Bezier;
-
 export const siteFooterExampleColumns: SiteFooterColumn[] = [
   { title: "Product", links: [{ label: "Components" }, { label: "Blocks" }, { label: "Templates" }, { label: "Pricing" }] },
   { title: "Resources", links: [{ label: "Documentation" }, { label: "Changelog" }, { label: "Guides" }, { label: "Figma kit", external: true }] },
@@ -81,10 +76,9 @@ function ArcMark({ className }: { className?: string }) {
   </svg>;
 }
 
-/** Email signup that validates in place, keeps its width while the button morphs, and confirms without a toast. */
+/** Email signup that validates in place and confirms without a toast. Fork (MOTION.md): messages change at once. */
 function Newsletter({ title, description, placeholder = "you@example.com", onSubscribe }: SiteFooterNewsletter) {
   const id = useId();
-  const reduced = !!useReducedMotion();
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "loading" | "done">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -135,20 +129,15 @@ function Newsletter({ title, description, placeholder = "you@example.com", onSub
       </Button>
     </div>
     <div className={styles.messageSlot} id={`${id}-message`} aria-live="polite">
-      <AnimatePresence initial={false} mode="popLayout">
-        {message && <motion.p key={message} className={styles.message} data-tone={tone} role={tone === "error" ? "alert" : undefined}
-          initial={reduced ? { opacity: 0 } : { opacity: 0, y: 4, filter: `blur(${motionTokens.blur.subtle}px)` }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          exit={reduced ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -4, filter: `blur(${motionTokens.blur.subtle}px)`, transition: { duration: motionTokens.duration.instant } }}
-          transition={{ duration: reduced ? 0 : motionTokens.duration.standard, ease: enter }}>{message}</motion.p>}
-      </AnimatePresence>
+      {message && <p className={styles.message} data-tone={tone} role={tone === "error" ? "alert" : undefined}>{message}</p>}
     </div>
   </form>;
 }
 
 /**
  * A website footer in three layouts: link columns with a newsletter signup, a single quiet row, and a closing
- * variant where the Arc arch rises in, oversized and cropped by the bottom edge, fading into the page.
+ * variant where the Arc arch sits oversized and cropped by the bottom edge, fading into the page. Fork (MOTION.md): the
+ * arch no longer rises in on scroll.
  */
 export const SiteFooter = forwardRef<HTMLElement, SiteFooterProps>(function SiteFooter({
   variant = "columns",
@@ -164,7 +153,6 @@ export const SiteFooter = forwardRef<HTMLElement, SiteFooterProps>(function Site
   onNavigate,
   className,
 }, ref) {
-  const reduced = !!useReducedMotion();
   const gradientId = useId().replace(/:/g, "");
   const brandNode = <FooterLink link={{ label: brand.name, href: brand.href }} onNavigate={onNavigate} className={styles.brand} />;
   const brandWithMark = <span className={styles.brandRow}>{brand.mark ?? <ArcMark className={styles.brandMark} />}{brandNode}</span>;
@@ -210,11 +198,7 @@ export const SiteFooter = forwardRef<HTMLElement, SiteFooterProps>(function Site
       {columnNav}
     </div>
     {legalRow}
-    {variant === "logo" && <motion.div className={styles.markStage} aria-hidden="true"
-      initial={reduced ? false : { opacity: 0, y: 40 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: .3 }}
-      transition={{ duration: reduced ? 0 : .9, ease: enter }}>
+    {variant === "logo" && <div className={styles.markStage} aria-hidden="true">
       {/* The top of the arch, drawn oversized and cropped by its viewBox, in the brand gradient and fading toward the bottom edge. */}
       <svg className={styles.bigMark} viewBox="0 3.5 64 30" fill="none" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" preserveAspectRatio="xMidYMin meet">
         <defs>
@@ -229,7 +213,7 @@ export const SiteFooter = forwardRef<HTMLElement, SiteFooterProps>(function Site
           <path d="M32 38v10" />
         </g>
       </svg>
-    </motion.div>}
+    </div>}
   </footer>;
 });
 
@@ -241,27 +225,16 @@ const variantOptions = [{ value: "columns", label: "Columns" }, { value: "minima
 export function SiteFooterBlock({ variant: initial = "columns" }: { variant?: SiteFooterVariant }) {
   const [variant, setVariant] = useState<SiteFooterVariant>(initial);
   const [last, setLast] = useState<string | null>(null);
-  const reduced = !!useReducedMotion();
-  const contentRef = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState<number | null>(null);
-  // The frame springs between layout heights instead of snapping; the new layout fades in where it sits.
-  useLayoutEffect(() => {
-    const node = contentRef.current;
-    if (!node) return;
-    setHeight(node.offsetHeight);
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => setHeight(node.offsetHeight));
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [variant]);
+  // Fork (MOTION.md): the frame takes the new layout's height at once; the new layout fades in (opacity only).
+  const [switched, setSwitched] = useState(false);
   return <div className={styles.preview}>
-    <SegmentedControl label="Footer layout" options={variantOptions} value={variant} onValueChange={value => setVariant(value as SiteFooterVariant)} />
+    <SegmentedControl label="Footer layout" options={variantOptions} value={variant} onValueChange={value => { setSwitched(true); setVariant(value as SiteFooterVariant); }} />
     <div className={styles.frame}>
-      <motion.div className={styles.frameBody} initial={false} animate={{ height: height ?? "auto" }} transition={reduced ? { duration: 0 } : motionTokens.spring.smooth}>
-        <motion.div ref={contentRef} key={variant} initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: motionTokens.duration.standard, ease: enter }}>
+      <div className={styles.frameBody}>
+        <div key={variant} className={switched ? styles.fadeIn : undefined}>
           <SiteFooter variant={variant} onNavigate={link => setLast(link.label)} />
-        </motion.div>
-      </motion.div>
+        </div>
+      </div>
     </div>
     <p className={styles.srOnly} aria-live="polite">{last ? `Opened ${last}` : ""}</p>
   </div>;

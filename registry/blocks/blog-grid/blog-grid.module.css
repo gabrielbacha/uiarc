@@ -8,14 +8,13 @@
 
 .filters { display: flex; gap: 2px; margin: 0 calc(var(--space-6) * -1); overflow-x: auto; padding: 0 var(--space-6); scrollbar-width: none; }
 .filters::-webkit-scrollbar { display: none; }
-.filter { position: relative; isolation: isolate; flex: none; height: 36px; border: 0; border-radius: var(--radius-pill); padding: 0 var(--space-4); background: none; color: var(--text-secondary); font: inherit; font-size: var(--text-sm); font-weight: 500; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--duration-fast) var(--ease-standard); }
-.filter[aria-pressed="true"] { color: var(--background); }
+.filter { position: relative; flex: none; height: 36px; border: 0; border-radius: var(--radius-pill); padding: 0 var(--space-4); background: none; color: var(--text-secondary); font: inherit; font-size: var(--text-sm); font-weight: 500; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard); }
+.filter[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
 @media (hover: hover) and (pointer: fine) { .filter[aria-pressed="false"]:hover { color: var(--foreground); } }
-.filterHighlight { position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--foreground); }
 
-/* Page and pagination share one measured box, so a shorter filter or page closes its gap on a spring. It only clips while it moves. */
-.clip { min-width: 0; }
-.clip[data-clip] { overflow: hidden; }
+/* Fork (MOTION.md): a new page, the reader and the returning index fade in (opacity only); heights change at once. */
+.fadeIn { animation: fade-in var(--duration-standard) var(--ease-out); }
+@keyframes fade-in { from { opacity: 0; } }
 .stack { display: grid; gap: var(--space-8); }
 .page { display: grid; gap: var(--space-12); }
 .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-12) var(--space-6); }
@@ -24,7 +23,7 @@
 .featured { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: center; gap: var(--space-10); }
 .imageFrame { position: relative; overflow: hidden; aspect-ratio: 3 / 2; border-radius: 20px; background: var(--surface-muted); }
 .featured .imageFrame { aspect-ratio: 16 / 10; border-radius: 26px; }
-.image { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform var(--duration-considered) var(--ease-standard); }
+.image { display: block; width: 100%; height: 100%; object-fit: cover; }
 .cardBody { display: grid; align-content: start; gap: var(--space-2); }
 .featured .cardBody { gap: var(--space-3); }
 .meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; color: var(--text-muted); font-size: var(--text-xs); }
@@ -38,10 +37,10 @@
 .authorName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .readTime { flex: none; color: var(--text-muted); }
 .readTime::before { content: "·"; margin-right: var(--space-2); }
-.card:active .imageFrame, .featured:active .imageFrame { transform: scale(.99); }
-.imageFrame { transition: transform var(--duration-fast) var(--ease-standard); }
+/* Fork (MOTION.md): no image zoom on hover; the title dims and the image presses in a little. */
+.card:active .imageFrame, .featured:active .imageFrame { scale: .99; }
+.imageFrame { transition: scale var(--duration-fast) var(--ease-out); }
 @media (hover: hover) and (pointer: fine) {
-  .card:hover .image, .featured:hover .image { transform: scale(1.03); }
   .card:hover .cardTitle { color: var(--text-secondary); }
 }
 .empty { margin: 0; padding: var(--space-16) 0; color: var(--text-secondary); text-align: center; }
@@ -49,12 +48,11 @@
 .pagination { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-6); }
 .pagination::before { content: ""; position: absolute; top: 0; right: 0; left: 0; height: 1px; background: var(--border); }
 .pageNumbers { display: flex; gap: 2px; }
-.pageNumber, .pageStep { position: relative; isolation: isolate; display: inline-flex; height: 36px; min-width: 36px; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: var(--radius-pill); padding: 0 var(--space-3); background: none; color: var(--text-secondary); font: inherit; font-size: var(--text-sm); font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--duration-fast) var(--ease-standard), transform var(--duration-instant) var(--ease-standard); }
+.pageNumber, .pageStep { position: relative; display: inline-flex; height: 36px; min-width: 36px; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: var(--radius-pill); padding: 0 var(--space-3); background: none; color: var(--text-secondary); font: inherit; font-size: var(--text-sm); font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard), scale var(--duration-fast) var(--ease-out); }
 .pageNumber { padding: 0; }
-.pageNumber[aria-current="page"] { color: var(--foreground); }
-.pageHighlight { position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--surface-muted); }
+.pageNumber[aria-current="page"] { background: var(--surface-muted); color: var(--foreground); }
 .pageStep:disabled { color: var(--text-muted); opacity: .5; cursor: default; }
-.pageStep:not(:disabled):active { transform: scale(.97); }
+.pageStep:not(:disabled):active { scale: .97; }
 @media (hover: hover) and (pointer: fine) { .pageNumber:hover, .pageStep:not(:disabled):hover { color: var(--foreground); } }
 
 .reader { display: grid; max-width: 760px; gap: var(--space-8); margin: 0 auto; }
@@ -88,6 +86,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .image, .imageFrame { transition: none; }
-  .card:hover .image, .featured:hover .image { transform: none; }
+  .imageFrame, .pageNumber, .pageStep { transition: none; }
+  .card:active .imageFrame, .featured:active .imageFrame, .pageStep:not(:disabled):active { scale: none; }
 }

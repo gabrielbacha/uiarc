@@ -1,10 +1,8 @@
 "use client";
 
-import { forwardRef, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { forwardRef, useId, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
-import { animate, useInView } from "motion/react";
 import SegmentedControl from "@/registry/components/segmented-control/segmented-control";
-import { motionTokens } from "@/lib/motion-tokens";
 import { stats as exampleStats, type Stat, type StatVisual } from "./stats-band-data";
 import { WORLD, worldLand } from "./stats-band-world";
 import styles from "./stats-band.module.css";
@@ -19,31 +17,15 @@ export interface StatsBandProps {
   layout?: StatsBandLayout;
   title?: string;
   description?: string;
-  /** Seconds each number takes to count up. Defaults to 1.6. */
+  /** Fork (MOTION.md): no effect; the numbers no longer count up. Kept so upstream code still compiles. */
   duration?: number;
   /** Number formatting locale. Fixed by default so server and client agree. */
   locale?: string;
   className?: string;
 }
 
-type Bezier = [number, number, number, number];
-const enter = [...motionTokens.ease.enter] as Bezier;
-const STAGGER = .09;
-
-const REDUCE = "(prefers-reduced-motion: reduce)";
-const subscribeReduced = (onChange: () => void) => {
-  const query = window.matchMedia(REDUCE);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-};
-/** Reduced motion, read after hydration so the server and first client render agree. CSS covers the first paint. */
-function useReducedMotionSafe() {
-  return useSyncExternalStore(subscribeReduced, () => window.matchMedia(REDUCE).matches, () => false);
-}
-
 /**
- * Formats a stat's number, split from its compact unit so the unit can sit beside the digits like a suffix. A compact
- * stat counts inside its final unit (0.0M to 2.3M) instead of jumping from K to M halfway through.
+ * Formats a stat's number, split from its compact unit so the unit can sit beside the digits like a suffix.
  */
 function useFormat(stat: Stat, locale: string) {
   return useMemo(() => {
@@ -57,51 +39,22 @@ function useFormat(stat: Stat, locale: string) {
   }, [stat.decimals, stat.notation, stat.value, locale]);
 }
 
-/**
- * One number that counts from zero to its value the first time the band is in view. The final value reserves the
- * width underneath, so the layout never moves while digits change. Screen readers only get the final value.
- */
-function CountUp({ stat, run, delay, duration, reduced, locale }: { stat: Stat; run: boolean; delay: number; duration: number; reduced: boolean; locale: string }) {
-  const live = useRef<HTMLSpanElement>(null);
-  const done = useRef(false);
+/** One number, shown at its final value. Screen readers get it as one string. */
+function StatNumber({ stat, locale }: { stat: Stat; locale: string }) {
   const { unit, format } = useFormat(stat, locale);
   const final = format(stat.value);
   const suffix = `${unit}${stat.suffix ?? ""}`;
-
-  useLayoutEffect(() => {
-    if (reduced || done.current || !live.current) return;
-    live.current.textContent = format(0);
-  }, [format, reduced]);
-
-  useEffect(() => {
-    const node = live.current;
-    if (!node) return;
-    if (reduced) { node.textContent = final; done.current = true; return; }
-    if (!run || done.current) return;
-    const controls = animate(0, stat.value, {
-      duration,
-      delay,
-      ease: enter,
-      onUpdate: latest => { node.textContent = format(latest); },
-      onComplete: () => { node.textContent = final; done.current = true; },
-    });
-    return () => controls.stop();
-  }, [run, reduced, stat.value, delay, duration, format, final]);
-
   return <>
     <span className={styles.srOnly}>{stat.prefix}{final}{suffix}</span>
     <span className={styles.number} aria-hidden="true">
       {stat.prefix && <span className={styles.prefix}>{stat.prefix}</span>}
-      <span className={styles.digits}>
-        <span className={styles.sizer}>{final}</span>
-        <span ref={live} className={styles.live}>{final}</span>
-      </span>
+      <span className={styles.digits}><span className={styles.live}>{final}</span></span>
       {suffix && <span className={styles.suffix}>{suffix}</span>}
     </span>
   </>;
 }
 
-/* Visuals. Each one is drawn at rest; CSS hides it until the band is in view, then draws it in. */
+/* Visuals. Each one is drawn at rest. */
 
 function Trend({ values }: { values: number[] }) {
   const min = Math.min(...values), max = Math.max(...values);
@@ -174,38 +127,36 @@ function Visual({ visual }: { visual: StatVisual }) {
 
 /**
  * A band of three or four headline numbers, each with an optional tiny visual that proves it: a trend, an uptime strip,
- * a latency histogram, or a dotted world. The numbers count up in a staggered sequence the first time the band is in
- * view, then the visuals draw in. Hovering or focusing a stat swaps its detail line for one line of context and gives
- * its visual the accent. Numbers use tabular figures and reserve their final width; screen readers get final values.
+ * a latency histogram, or a dotted world. Hovering or focusing a stat swaps its detail line for one line of context and
+ * gives its visual the accent. Fork (MOTION.md): the numbers no longer count up and nothing rises, draws or staggers in
+ * when the band scrolls into view; everything shows at rest.
  */
 export const StatsBand = forwardRef<HTMLElement, StatsBandProps>(function StatsBand({
   stats = exampleStats,
   layout = "plain",
   title,
   description,
-  duration = 1.6,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept for upstream compatibility; see the prop doc.
+  duration: _duration,
   locale = "en-US",
   className,
 }, ref) {
   const id = useId();
-  const list = useRef<HTMLDListElement>(null);
-  const inView = useInView(list, { once: true, amount: .4 });
-  const reduced = useReducedMotionSafe();
   const withVisuals = stats.some(stat => stat.visual);
-  return <section ref={ref} className={[styles.band, className].filter(Boolean).join(" ")} data-layout={layout} data-in-view={inView || reduced ? "" : undefined}
+  return <section ref={ref} className={[styles.band, className].filter(Boolean).join(" ")} data-layout={layout}
     aria-labelledby={title ? `${id}-title` : undefined} aria-label={title ? undefined : "Key numbers"}>
     <div className={styles.inner}>
       {(title || description) && <header className={styles.header}>
         {title && <h2 id={`${id}-title`} className={styles.title}>{title}</h2>}
         {description && <p className={styles.description}>{description}</p>}
       </header>}
-      <dl ref={list} className={styles.stats} data-count={Math.min(stats.length, 4)} data-visuals={withVisuals ? "" : undefined}
-        style={{ "--count": Math.min(stats.length, 4), "--draw": `${Math.round(duration * 420)}ms` } as CSSProperties}>
-        {stats.map((stat, index) => <div key={`${stat.label}-${index}`} className={styles.stat} style={{ "--i": index } as CSSProperties}
+      <dl className={styles.stats} data-count={Math.min(stats.length, 4)} data-visuals={withVisuals ? "" : undefined}
+        style={{ "--count": Math.min(stats.length, 4) } as CSSProperties}>
+        {stats.map((stat, index) => <div key={`${stat.label}-${index}`} className={styles.stat}
           tabIndex={stat.context ? 0 : undefined} data-context={stat.context && stat.detail ? "" : undefined}>
           <dt className={styles.label}>{stat.label}</dt>
           <dd className={styles.figure}>
-            <CountUp stat={stat} run={inView} delay={index * STAGGER} duration={duration} reduced={reduced} locale={locale} />
+            <StatNumber stat={stat} locale={locale} />
           </dd>
           {(stat.detail || stat.context) && <dd className={styles.caption}>
             {stat.detail && <span className={styles.detail}>{stat.detail}</span>}
@@ -222,7 +173,7 @@ StatsBand.displayName = "StatsBand";
 
 const layoutOptions = [{ value: "divided", label: "Divided" }, { value: "plain", label: "Plain" }];
 
-/** Preview: the band in either layout. Switching layouts plays the sequence again. */
+/** Preview: the band in either layout. */
 export function StatsBandBlock() {
   const [layout, setLayout] = useState<StatsBandLayout>("divided");
   return <div className={styles.preview}>

@@ -51,12 +51,16 @@
   -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
 }
 
+/* Fork (MOTION.md): the scroll is opt-in (`autoScroll`). It is a CSS transform loop that pauses off screen, on hover, and
+   under reduced motion. Without it the row is static, centered and wraps. */
 .track {
   display: flex;
   width: max-content;
   animation: travel 39s linear infinite;
-  will-change: transform;
 }
+
+.static { mask-image: none; -webkit-mask-image: none; }
+.static .brandList { flex-wrap: wrap; justify-content: center; row-gap: 20px; padding: 0 24px; }
 
 .track.paused {
   animation-play-state: paused;
@@ -152,7 +156,6 @@ img.brandMark { background: none; object-fit: contain; }
 @media (prefers-reduced-motion: reduce) {
   .track {
     animation: none;
-    will-change: auto;
   }
 
   .track { width: auto; justify-content: center; }

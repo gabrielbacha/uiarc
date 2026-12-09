@@ -1,9 +1,7 @@
 "use client";
 
-import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent, ReactNode } from "react";
-import { AnimatePresence, LayoutGroup, motion, useAnimate, useIsPresent, useReducedMotion } from "motion/react";
-import type { Variants } from "motion/react";
 import { Check, Clock, Mail, MessageCircle, Phone, Users } from "lucide-react";
 import { Avatar } from "@/registry/components/avatar/avatar";
 import { Button } from "@/registry/components/button/button";
@@ -11,7 +9,6 @@ import { CopyButton } from "@/registry/components/copy-button/copy-button";
 import { Input } from "@/registry/components/input/input";
 import SegmentedControl from "@/registry/components/segmented-control/segmented-control";
 import { Textarea } from "@/registry/components/textarea/textarea";
-import { motionTokens } from "@/lib/motion-tokens";
 import { person } from "@/lib/media";
 import styles from "./contact-section.module.css";
 
@@ -45,7 +42,7 @@ export interface ContactOffice {
 }
 
 export interface ContactSectionProps {
-  /** `form` validates and morphs into a confirmation, `channels` lists ways to reach you, `offices` shows live local times. */
+  /** `form` validates and turns into a confirmation, `channels` lists ways to reach you, `offices` shows live local times. */
   variant?: ContactSectionVariant;
   title?: string;
   description?: string;
@@ -62,64 +59,23 @@ export interface ContactSectionProps {
   className?: string;
 }
 
-type Bezier = [number, number, number, number];
-const enter = [...motionTokens.ease.enter] as Bezier;
-const standard = [...motionTokens.ease.standard] as Bezier;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MAX_MESSAGE = 500;
 
-/** Faces slide along one axis in the direction of travel and settle out of a soft blur. */
-const faceVariants: Variants = {
-  hidden: ({ direction, axis }: { direction: number; axis: "x" | "y" }) => ({ opacity: 0, x: axis === "x" ? direction * 18 : 0, y: axis === "y" ? direction * 18 : 0, filter: `blur(${motionTokens.blur.soft}px)` }),
-  shown: { opacity: 1, x: 0, y: 0, filter: "blur(0px)", transition: { x: motionTokens.spring.smooth, y: motionTokens.spring.smooth, opacity: { duration: motionTokens.duration.standard, ease: enter, delay: .04 }, filter: { duration: motionTokens.duration.standard, ease: enter, delay: .04 } } },
-  gone: ({ direction, axis }: { direction: number; axis: "x" | "y" }) => ({ opacity: 0, x: axis === "x" ? direction * -12 : 0, y: axis === "y" ? direction * -12 : 0, filter: `blur(${motionTokens.blur.soft}px)`, transition: { duration: motionTokens.duration.fast, ease: standard } }),
-};
-const fadeVariants: Variants = { hidden: { opacity: 0 }, shown: { opacity: 1, transition: { duration: motionTokens.duration.fast } }, gone: { opacity: 0, transition: { duration: motionTokens.duration.instant } } };
-
-function Face({ children, custom, reduced, className }: { children: ReactNode; custom: { direction: number; axis: "x" | "y" }; reduced: boolean; className?: string }) {
-  const present = useIsPresent();
-  return <motion.div className={className} data-face="" data-leaving={present ? undefined : ""} inert={!present} custom={custom} variants={reduced ? fadeVariants : faceVariants} initial="hidden" animate="shown" exit="gone">{children}</motion.div>;
-}
-
 /**
- * One surface that springs from the height of its old content to the new one when `faceKey` changes, while the faces
- * crossfade along an axis. Between switches the height is automatic, so fields that grow inside it never get clipped.
+ * One surface whose content swaps when `faceKey` changes. Fork (MOTION.md): the new face fades in (opacity only) and the
+ * surface takes its new height at once; no height spring, slide or blur.
  */
-function MorphPanel({ faceKey, direction = 1, axis = "y", reduced, className, children, ...rest }: { faceKey: string; direction?: number; axis?: "x" | "y"; reduced: boolean; className?: string; children: ReactNode; id?: string; role?: string; "aria-labelledby"?: string }) {
-  const [scope, animate] = useAnimate<HTMLDivElement>();
-  const lastKey = useRef(faceKey);
-  const lastHeight = useRef(0);
-  useEffect(() => {
-    const node = scope.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    lastHeight.current = node.offsetHeight;
-    const observer = new ResizeObserver(() => { lastHeight.current = node.offsetHeight; });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [scope]);
-  useLayoutEffect(() => {
-    if (lastKey.current === faceKey) return;
-    lastKey.current = faceKey;
-    const node = scope.current;
-    const face = node?.querySelector<HTMLElement>(":scope > [data-face]:not([data-leaving])");
-    if (!node || !face || reduced) return;
-    const from = lastHeight.current || node.offsetHeight;
-    const to = face.offsetHeight;
-    if (Math.abs(from - to) < 1) return;
-    node.style.setProperty("height", `${from}px`);
-    const controls = animate(node, { height: [from, to] }, motionTokens.spring.smooth);
-    controls.then(() => node.style.removeProperty("height"));
-    return () => { controls.stop(); node.style.removeProperty("height"); };
-  }, [faceKey, animate, scope, reduced]);
-  return <div ref={scope} className={[styles.morph, className].filter(Boolean).join(" ")} {...rest}>
-    <AnimatePresence initial={false} mode="popLayout" custom={{ direction, axis }}>
-      <Face key={faceKey} custom={{ direction, axis }} reduced={reduced} className={styles.face}>{children}</Face>
-    </AnimatePresence>
+function MorphPanel({ faceKey, className, children, ...rest }: { faceKey: string; className?: string; children: ReactNode; id?: string; role?: string; "aria-labelledby"?: string }) {
+  // The face shown on the first render does not fade in; every later one does.
+  const [first] = useState(faceKey);
+  return <div className={[styles.morph, className].filter(Boolean).join(" ")} {...rest}>
+    <div key={faceKey} className={[styles.face, faceKey !== first ? styles.fadeIn : ""].filter(Boolean).join(" ")} data-face="">{children}</div>
   </div>;
 }
 
-/** Topic chips as a radio group: a highlight glides to the choice and arrow keys move it. */
-function TopicPicker({ topics, value, onChange, reduced }: { topics: string[]; value: string; onChange: (topic: string) => void; reduced: boolean }) {
+/** Topic chips as a radio group: the choice fills in and arrow keys move it. */
+function TopicPicker({ topics, value, onChange }: { topics: string[]; value: string; onChange: (topic: string) => void }) {
   const id = useId();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   function onKeyDown(event: KeyboardEvent) {
@@ -132,14 +88,11 @@ function TopicPicker({ topics, value, onChange, reduced }: { topics: string[]; v
   }
   return <div className={styles.topicField}>
     <span id={`${id}-label`} className={styles.fieldLabel}>Topic</span>
-    <LayoutGroup id={id}>
-      <div className={styles.topics} role="radiogroup" aria-labelledby={`${id}-label`} onKeyDown={onKeyDown}>
+    <div className={styles.topics} role="radiogroup" aria-labelledby={`${id}-label`} onKeyDown={onKeyDown}>
         {topics.map((topic, index) => <button key={topic} ref={node => { refs.current[index] = node; }} type="button" role="radio" aria-checked={topic === value} tabIndex={topic === value ? 0 : -1} className={styles.topic} onClick={() => onChange(topic)}>
-          {topic === value && <motion.span layoutId="topic" className={styles.topicHighlight} transition={reduced ? { duration: 0 } : motionTokens.spring.morph} aria-hidden="true" />}
           <span>{topic}</span>
         </button>)}
-      </div>
-    </LayoutGroup>
+    </div>
   </div>;
 }
 
@@ -153,7 +106,7 @@ function validate(values: { name: string; email: string; message: string }): Err
   return errors;
 }
 
-function ContactForm({ topics, onSubmit, reduced }: { topics: string[]; onSubmit?: ContactSectionProps["onSubmit"]; reduced: boolean }) {
+function ContactForm({ topics, onSubmit }: { topics: string[]; onSubmit?: ContactSectionProps["onSubmit"] }) {
   const [values, setValues] = useState({ name: "", email: "", message: "" });
   const [topic, setTopic] = useState(topics[0] ?? "");
   const [errors, setErrors] = useState<Errors>({});
@@ -208,12 +161,12 @@ function ContactForm({ topics, onSubmit, reduced }: { topics: string[]; onSubmit
   }
 
   const left = MAX_MESSAGE - values.message.length;
-  return <MorphPanel faceKey={phase === "sent" ? "sent" : "form"} direction={phase === "sent" ? 1 : -1} reduced={reduced} className={styles.formCard}>
+  return <MorphPanel faceKey={phase === "sent" ? "sent" : "form"} className={styles.formCard}>
     {phase === "sent"
       ? <div className={styles.success} aria-live="polite">
           <span className={styles.successMark} aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <motion.path d="M5 12.5l4.5 4.5L19 7.5" initial={reduced ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: reduced ? 0 : .42, ease: enter, delay: .16 }} />
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
             </svg>
           </span>
           <h3 ref={successRef} tabIndex={-1} className={styles.successTitle}>Thanks, {sentTo.name}</h3>
@@ -225,11 +178,9 @@ function ContactForm({ topics, onSubmit, reduced }: { topics: string[]; onSubmit
             <Input ref={nameRef} label="Name" name="name" autoComplete="name" placeholder="Emma Collins" value={values.name} onChange={update("name")} error={errors.name} readOnly={phase === "sending"} />
             <Input ref={emailRef} label="Work email" name="email" type="email" inputMode="email" autoComplete="email" placeholder="emma@northwind.example" value={values.email} onChange={update("email")} error={errors.email} readOnly={phase === "sending"} />
           </div>
-          <TopicPicker topics={topics} value={topic} onChange={setTopic} reduced={reduced} />
+          <TopicPicker topics={topics} value={topic} onChange={setTopic} />
           <Textarea ref={messageRef} label="Message" name="message" rows={4} maxLength={MAX_MESSAGE} placeholder="What are you building?" value={values.message} onChange={update("message")} error={errors.message} description={`${left} characters left`} readOnly={phase === "sending"} />
-          <AnimatePresence initial={false}>
-            {failure && <motion.p key="failure" role="alert" className={styles.failure} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={reduced ? { duration: 0 } : { height: motionTokens.spring.smooth, opacity: { duration: motionTokens.duration.fast, ease: standard } }}>{failure}</motion.p>}
-          </AnimatePresence>
+          {failure && <p role="alert" className={styles.failure}>{failure}</p>}
           <div className={styles.submitRow}>
             <p className={styles.fine}>We reply within one business day.</p>
             <Button type="submit" variant="primary" loading={phase === "sending"}>Send message</Button>
@@ -241,9 +192,8 @@ function ContactForm({ topics, onSubmit, reduced }: { topics: string[]; onSubmit
 const hannah = person("hannah-walsh");
 const ICON = { size: 18, strokeWidth: 1.75, "aria-hidden": true } as const;
 
-/** A demo action that confirms in place: the label morphs, and the result stays visible below it. */
+/** A demo action that confirms in place: the label changes, and the result stays visible below it. */
 function ConfirmAction({ idle, busy, done, note }: { idle: string; busy?: boolean; done: string; note?: ReactNode }) {
-  const reduced = !!useReducedMotion();
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -255,9 +205,7 @@ function ConfirmAction({ idle, busy, done, note }: { idle: string; busy?: boolea
       {state === "done" ? <><Check size={15} strokeWidth={2.25} aria-hidden="true" />{done}</> : idle}
     </Button>
     <div aria-live="polite">
-      <AnimatePresence initial={false}>
-        {state === "done" && note && <motion.div key="note" className={styles.confirmNote} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={reduced ? { duration: 0 } : { height: motionTokens.spring.smooth, opacity: { duration: motionTokens.duration.fast, ease: standard } }}>{note}</motion.div>}
-      </AnimatePresence>
+      {state === "done" && note && <div className={styles.confirmNote}>{note}</div>}
     </div>
   </div>;
 }
@@ -350,14 +298,12 @@ function Offices({ offices }: { offices: ContactOffice[] }) {
   </ul>;
 }
 
-function Channels({ channels, value, onChange, reduced }: { channels: ContactChannel[]; value: string; onChange: (value: string) => void; reduced: boolean }) {
+function Channels({ channels, value, onChange }: { channels: ContactChannel[]; value: string; onChange: (value: string) => void }) {
   const id = useId();
-  const [direction, setDirection] = useState(1);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const active = channels.find(channel => channel.value === value) ?? channels[0]!;
   const choose = (next: string) => {
     if (next === active.value) return;
-    setDirection(Math.sign(channels.findIndex(channel => channel.value === next) - channels.indexOf(active)) || 1);
     onChange(next);
   };
   function onKeyDown(event: KeyboardEvent) {
@@ -370,27 +316,24 @@ function Channels({ channels, value, onChange, reduced }: { channels: ContactCha
     refs.current[next]?.focus();
   }
   return <div className={styles.channels}>
-    <LayoutGroup id={id}>
-      <div className={styles.channelList} role="tablist" aria-orientation="vertical" aria-label="Ways to reach us" onKeyDown={onKeyDown}>
+    <div className={styles.channelList} role="tablist" aria-orientation="vertical" aria-label="Ways to reach us" onKeyDown={onKeyDown}>
         {channels.map((channel, index) => {
           const selected = channel.value === active.value;
           return <button key={channel.value} ref={node => { refs.current[index] = node; }} type="button" role="tab" id={`${id}-tab-${channel.value}`} aria-selected={selected} aria-controls={`${id}-panel`} tabIndex={selected ? 0 : -1} className={styles.channel} onClick={() => choose(channel.value)}>
-            {selected && <motion.span layoutId="channel" className={styles.channelHighlight} transition={reduced ? { duration: 0 } : motionTokens.spring.morph} aria-hidden="true" />}
             <span className={styles.channelIcon}>{channel.icon}</span>
             <span className={styles.channelText}><span>{channel.label}</span><span>{channel.meta}</span></span>
           </button>;
         })}
-      </div>
-    </LayoutGroup>
-    <MorphPanel faceKey={active.value} direction={direction} axis="y" reduced={reduced} className={styles.channelPanel} id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${active.value}`}>
+    </div>
+    <MorphPanel faceKey={active.value} className={styles.channelPanel} id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${active.value}`}>
       <div className={styles.channelDetail}>{active.detail}</div>
     </MorphPanel>
   </div>;
 }
 
 /**
- * A contact section in three layouts: a validated form whose card springs into a confirmation, a list of support
- * channels whose detail panel morphs to each channel, and office cards with live local times and open status.
+ * A contact section in three layouts: a validated form whose card turns into a confirmation, a list of support channels
+ * with a detail panel for the chosen one, and office cards with live local times and open status.
  */
 export const ContactSection = forwardRef<HTMLElement, ContactSectionProps>(function ContactSection({
   variant = "form",
@@ -406,7 +349,6 @@ export const ContactSection = forwardRef<HTMLElement, ContactSectionProps>(funct
   className,
 }, ref) {
   const id = useId();
-  const reduced = !!useReducedMotion();
   const [innerChannel, setInnerChannel] = useState(defaultChannel ?? channels[0]?.value ?? "");
   const activeChannel = channelProp ?? innerChannel;
   const setChannel = (next: string) => { if (channelProp === undefined) setInnerChannel(next); onChannelChange?.(next); };
@@ -426,8 +368,8 @@ export const ContactSection = forwardRef<HTMLElement, ContactSectionProps>(funct
           <li><Mail size={16} strokeWidth={1.75} aria-hidden="true" /><span>hello@example.com</span><CopyButton value="hello@example.com" label="Copy email" iconOnly variant="plain" /></li>
         </ul>}
       </div>
-      {variant === "form" && <ContactForm topics={topics} onSubmit={onSubmit} reduced={reduced} />}
-      {variant === "channels" && <Channels channels={channels} value={activeChannel} onChange={setChannel} reduced={reduced} />}
+      {variant === "form" && <ContactForm topics={topics} onSubmit={onSubmit} />}
+      {variant === "channels" && <Channels channels={channels} value={activeChannel} onChange={setChannel} />}
       {variant === "offices" && <Offices offices={offices} />}
     </div>
   </section>;

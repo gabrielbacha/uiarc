@@ -3,6 +3,9 @@
 .viewport { overflow: hidden; }
 .track { position: relative; }
 .step { display: grid; min-width: 0; padding: var(--space-8); }
+/* Fork (MOTION.md): a new step and a new submit error fade in (opacity only); the card takes its height at once. */
+.enter, .row { animation: fade-in var(--duration-standard) var(--ease-out); }
+@keyframes fade-in { from { opacity: 0; } }
 
 .heading { display: grid; gap: var(--space-2); margin-bottom: var(--space-6); }
 .heading h2 { margin: 0; font-family: var(--font-display); font-size: var(--text-3xl); font-weight: 400; letter-spacing: var(--tracking-display); line-height: var(--leading-display); text-wrap: balance; outline: none; }
@@ -32,12 +35,12 @@
 
 /* The checkbox keeps a full size hit area; pull it out so the square lines up with the fields. */
 .updates { margin: calc(var(--space-2) * -1) 0 calc(var(--space-2) * -1) calc((var(--control-height-md) - 18px) / -2); }
-.row { overflow: hidden; }
 .submitError { margin: 0; color: var(--danger); font-size: var(--text-xs); line-height: var(--leading-body); }
 .legal { margin: var(--space-4) 0 0; color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-body); text-wrap: pretty; }
 .textButton { border: 0; padding: 0; background: none; color: var(--text-secondary); font: inherit; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; cursor: pointer; transition: color var(--duration-fast) var(--ease-standard), text-decoration-color var(--duration-fast) var(--ease-standard); }
 
-.success { display: block; width: 48px; height: 48px; margin-bottom: var(--space-6); overflow: visible; color: var(--success); }
+.success { display: block; width: 48px; height: 48px; margin-bottom: var(--space-6); overflow: visible; color: var(--success); animation: pop-in var(--duration-fast) var(--ease-out); }
+@keyframes pop-in { from { opacity: 0; scale: .6; } }
 .details { display: grid; margin: 0 0 var(--space-6); border-top: 1px solid var(--border); padding: 0; }
 .details div { display: flex; justify-content: space-between; gap: var(--space-4); border-bottom: 1px solid var(--border); padding: var(--space-3) 0; font-size: var(--text-sm); line-height: var(--leading-body); }
 .details dt { color: var(--text-secondary); }
@@ -61,4 +64,4 @@
   .meter span { width: 14px; }
 }
 @media (max-width: 480px) { .block { border-radius: var(--radius-panel); } }
-@media (prefers-reduced-motion: reduce) { .meter span, .textButton { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .meter span, .textButton { transition: none; } .success { animation: none; } }

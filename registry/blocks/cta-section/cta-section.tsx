@@ -1,12 +1,10 @@
 "use client";
 
-import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { forwardRef, useId, useState } from "react";
 import type { ReactNode } from "react";
-import { AnimatePresence, animate, motion, useInView, useMotionValue, useReducedMotion } from "motion/react";
 import { ArrowRight, Check, X } from "lucide-react";
 import { Button } from "@/registry/components/button/button";
 import SegmentedControl from "@/registry/components/segmented-control/segmented-control";
-import { motionTokens } from "@/lib/motion-tokens";
 import { ctaCopy, ctaFaces, ctaSetup, type CtaAction } from "./cta-section-data";
 import styles from "./cta-section.module.css";
 
@@ -34,10 +32,6 @@ export interface CtaSectionProps {
   className?: string;
 }
 
-type Bezier = [number, number, number, number];
-const enter = [...motionTokens.ease.enter] as Bezier;
-const standard = [...motionTokens.ease.standard] as Bezier;
-
 /** A link, a callback, or (with neither) a button that confirms in place, so previews always answer a click. */
 function Action({ action, variant, size = "lg", arrow }: { action: CtaAction; variant: "primary" | "secondary"; size?: "sm" | "md" | "lg"; arrow?: boolean }) {
   const [confirmed, setConfirmed] = useState(false);
@@ -60,21 +54,12 @@ function Action({ action, variant, size = "lg", arrow }: { action: CtaAction; va
   </Button>;
 }
 
-/** A setup card that ticks through its steps once it scrolls into view. */
-function SetupVisual({ reduced }: { reduced: boolean }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref, { once: true, amount: .5 });
+/** A setup card showing a finished workspace. Fork (MOTION.md): it no longer ticks through its steps when it scrolls into view. */
+function SetupVisual() {
   const total = ctaSetup.steps.length;
-  const [step, setStep] = useState(0);
-  const shown = reduced ? total : step;
+  const shown = total;
 
-  useEffect(() => {
-    if (!inView || reduced) return;
-    const timers = ctaSetup.steps.map((_, index) => window.setTimeout(() => setStep(index + 1), 520 + index * 620));
-    return () => timers.forEach(window.clearTimeout);
-  }, [inView, reduced]);
-
-  return <div ref={ref} className={styles.setup} aria-hidden="true" data-done={shown === total ? "" : undefined}>
+  return <div className={styles.setup} aria-hidden="true" data-done={shown === total ? "" : undefined}>
     <div className={styles.setupHead}>
       <span className={styles.workspaceMark}>{ctaSetup.workspace.charAt(0)}</span>
       <span className={styles.setupTitle}>{ctaSetup.workspace}</span>
@@ -92,7 +77,7 @@ function SetupVisual({ reduced }: { reduced: boolean }) {
           <span className={styles.stepLabel}>{label}</span>
           {index === total - 1 && <span className={styles.stepFaces}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {ctaSetup.faces.map((src, face) => <img key={src} src={src} alt="" width={22} height={22} style={{ transitionDelay: `${face * 60}ms` }} />)}
+            {ctaSetup.faces.map(src => <img key={src} src={src} alt="" width={22} height={22} />)}
           </span>}
         </li>;
       })}
@@ -109,8 +94,8 @@ function Faces({ faces }: { faces: string[] }) {
 }
 
 /**
- * A call to action in three shapes: a centered closing section, a split layout beside a setup card that completes
- * itself in view, and a compact banner that closes its gap when dismissed.
+ * A call to action in three shapes: a centered closing section, a split layout beside a setup card, and a compact banner
+ * that can be dismissed. Fork (MOTION.md): no reveal on scroll; a dismissed banner leaves at once (no height collapse).
  */
 export const CtaSection = forwardRef<HTMLElement, CtaSectionProps>(function CtaSection({
   variant = "centered",
@@ -126,7 +111,6 @@ export const CtaSection = forwardRef<HTMLElement, CtaSectionProps>(function CtaS
   className,
 }, ref) {
   const id = useId();
-  const reduced = !!useReducedMotion();
   const [open, setOpen] = useState(true);
   const copy = ctaCopy[variant];
   const heading = title ?? copy.title;
@@ -137,12 +121,7 @@ export const CtaSection = forwardRef<HTMLElement, CtaSectionProps>(function CtaS
 
   if (variant === "banner") {
     return <section ref={ref} className={classes} data-variant="banner" aria-labelledby={`${id}-title`}>
-      <AnimatePresence initial={false} onExitComplete={onDismiss}>
-        {open && <motion.div
-          key="banner"
-          className={styles.bannerWrap}
-          exit={reduced ? { opacity: 0, transition: { duration: motionTokens.duration.instant } } : { opacity: 0, height: 0, transition: { height: motionTokens.spring.smooth, opacity: { duration: motionTokens.duration.fast, ease: standard } } }}
-        >
+      {open && <div className={styles.bannerWrap}>
           <div className={styles.bannerPad}><div className={styles.banner}>
             <p className={styles.bannerText}>
               <strong id={`${id}-title`}>{heading}</strong>
@@ -150,13 +129,12 @@ export const CtaSection = forwardRef<HTMLElement, CtaSectionProps>(function CtaS
             </p>
             <div className={styles.bannerActions}>
               <Action action={primary} variant="primary" size="sm" arrow />
-              {onDismiss !== undefined && <button type="button" className={styles.dismiss} aria-label="Dismiss" onClick={() => setOpen(false)}>
+              {onDismiss !== undefined && <button type="button" className={styles.dismiss} aria-label="Dismiss" onClick={() => { setOpen(false); onDismiss?.(); }}>
                 <X size={16} strokeWidth={1.75} aria-hidden="true" />
               </button>}
             </div>
           </div></div>
-        </motion.div>}
-      </AnimatePresence>
+      </div>}
     </section>;
   }
 
@@ -175,15 +153,9 @@ export const CtaSection = forwardRef<HTMLElement, CtaSectionProps>(function CtaS
             {secondary && <Action action={secondary} variant="secondary" />}
           </div>
         </div>
-        <motion.div
-          className={styles.stage}
-          initial={reduced ? false : { opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: .35 }}
-          transition={{ duration: motionTokens.duration.considered, ease: enter }}
-        >
-          {visual ?? <SetupVisual reduced={reduced} />}
-        </motion.div>
+        <div className={styles.stage}>
+          {visual ?? <SetupVisual />}
+        </div>
       </div>
     </section>;
   }
@@ -208,53 +180,25 @@ CtaSection.displayName = "CtaSection";
 
 const variantOptions = [{ value: "centered", label: "Centered" }, { value: "split", label: "Split" }, { value: "banner", label: "Banner" }];
 
-/** Springs the frame to its content's height after a discrete change (a new layout, a dismissed banner), so the preview never snaps.
- *  Other resizes, such as the banner's own collapse or a parent reflow, follow at once so nothing lags. */
-function useFrameHeight(key: string, reduced: boolean) {
-  const content = useRef<HTMLDivElement>(null);
-  const height = useMotionValue<number | "auto">("auto");
-  const lastKey = useRef(key), armedUntil = useRef(0);
-  useLayoutEffect(() => {
-    if (lastKey.current === key) return;
-    lastKey.current = key;
-    armedUntil.current = performance.now() + 700;
-  }, [key]);
-  useEffect(() => {
-    const node = content.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    let measured = false;
-    const observer = new ResizeObserver(() => {
-      const next = node.offsetHeight;
-      if (!measured || reduced || performance.now() > armedUntil.current) { measured = next > 0; height.jump(next || "auto"); return; }
-      animate(height, next, motionTokens.spring.smooth);
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [height, reduced]);
-  return { content, height };
-}
-
 /** Preview: all three shapes. Buttons confirm in place; nothing is sent. */
 export function CtaSectionBlock() {
-  const reduced = !!useReducedMotion();
   const [variant, setVariant] = useState<CtaVariant>("centered");
   const [dismissed, setDismissed] = useState(false);
   const showRestore = variant === "banner" && dismissed;
   const view = showRestore ? "restore" : variant;
-  const { content, height } = useFrameHeight(view, reduced);
-  // The first layout appears as is; later layouts fade in while the frame springs to their height.
+  // The first layout appears as is; later layouts fade in (opacity only) and the frame takes their height at once.
   const [changed, setChanged] = useState(false);
   return <div className={styles.preview}>
     <SegmentedControl label="Call to action layout" options={variantOptions} value={variant} onValueChange={next => { setChanged(true); setVariant(next as CtaVariant); setDismissed(false); }} />
-    <motion.div className={styles.frame} style={{ height }}>
-      <div ref={content}>
-        <motion.div key={view} initial={reduced || !changed ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: motionTokens.duration.standard, ease: standard }}>
+    <div className={styles.frame}>
+      <div>
+        <div key={view} className={changed ? styles.fadeIn : undefined}>
           {showRestore
             ? <div className={styles.restore}><Button variant="secondary" size="sm" onClick={() => setDismissed(false)}>Show the banner again</Button></div>
             : <CtaSection variant={variant} onDismiss={variant === "banner" ? () => { setChanged(true); setDismissed(true); } : undefined} />}
-        </motion.div>
+        </div>
       </div>
-    </motion.div>
+    </div>
   </div>;
 }
 

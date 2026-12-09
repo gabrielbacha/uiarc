@@ -2,9 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { Check, Minus } from "lucide-react";
-import { motionTokens } from "@/lib/motion-tokens";
 import { comparisonColumns, comparisonSections } from "./comparison-table-data";
 import type { ComparisonColumn, ComparisonSection, ComparisonValue } from "./comparison-table-data";
 import styles from "./comparison-table.module.css";
@@ -34,10 +32,6 @@ export interface ComparisonTableProps {
   className?: string;
 }
 
-const snappy = motionTokens.spring.snappy;
-const smooth = motionTokens.spring.smooth;
-const morph = motionTokens.spring.morph;
-
 function useControllable<T>(value: T | undefined, initial: T, onChange?: (next: T) => void) {
   const [inner, setInner] = useState(initial);
   const current = value !== undefined ? value : inner;
@@ -52,13 +46,13 @@ function normalize(value: ComparisonValue | undefined) {
 }
 const keyOf = (value: ComparisonValue | undefined) => { const item = normalize(value); return `${item.value}`; };
 
-function Mark({ value, own, index, reduced }: { value: ComparisonValue | undefined; own: boolean; index: number; reduced: boolean }) {
+function Mark({ value, own }: { value: ComparisonValue | undefined; own: boolean }) {
   const { value: v, note } = normalize(value);
   if (typeof v === "string" && v !== "partial") return <span className={styles.text}>{v}</span>;
   if (v === true) return <span className={styles.markWrap}>
     <svg className={styles.check} data-own={own || undefined} width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
       <circle cx="11" cy="11" r="10" />
-      <motion.path d="M6.6 11.3l3 3 5.9-6.4" initial={reduced ? false : { pathLength: 0 }} whileInView={{ pathLength: 1 }} viewport={{ once: true, amount: 1 }} transition={{ duration: motionTokens.duration.considered, ease: [...motionTokens.ease.enter], delay: own ? .06 + Math.min(index, 12) * .035 : 0 }} />
+      <path d="M6.6 11.3l3 3 5.9-6.4" />
     </svg>
     <span className={styles.srOnly}>Included</span>
   </span>;
@@ -70,6 +64,11 @@ function Mark({ value, own, index, reduced }: { value: ComparisonValue | undefin
   return <span className={styles.markWrap}><Minus className={styles.cross} size={18} strokeWidth={1.75} aria-hidden="true" /><span className={styles.srOnly}>Not included</span></span>;
 }
 
+/**
+ * Fork (MOTION.md): checks no longer draw in on scroll, rows hide and show at once (no height presence), the column names
+ * and the call to action swap at once, the picker highlight is a CSS background, and the sticky header is a solid
+ * background instead of a backdrop blur.
+ */
 export function ComparisonTable({
   title = "How Relay compares",
   description = "Everything a growing team needs, without the enterprise price or the spreadsheet sprawl.",
@@ -86,7 +85,6 @@ export function ComparisonTable({
   stackBelow = 640,
   className,
 }: ComparisonTableProps) {
-  const reduced = Boolean(useReducedMotion());
   const uid = useId();
   const rootRef = useRef<HTMLElement>(null);
   const [narrow, setNarrow] = useState(false);
@@ -107,17 +105,14 @@ export function ComparisonTable({
   const visible = narrow ? columns.filter(column => column === own || column.id === compareWith) : columns;
   const differs = (values: Record<string, ComparisonValue>) => new Set(visible.map(column => keyOf(values[column.id]))).size > 1;
   const gridStyle = { "--columns": visible.length, "--sticky-top": `${stickyTop}px` } as CSSProperties;
-  let rowIndex = 0;
 
   const header = <div role="row" className={styles.headRow}>
     <div role="columnheader" className={styles.headFeature}><span className={styles.srOnly}>Feature</span></div>
     {visible.map(column => <div key={column === own ? "own" : narrow ? "other" : column.id} role="columnheader" className={styles.headCell} data-own={column === own || undefined}>
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span key={column.id} className={styles.headText} initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? { opacity: 0 } : { opacity: 0, y: -8 }} transition={smooth}>
-          <span className={styles.headName}>{column.name}</span>
-          {column.caption && <span className={styles.headCaption}>{column.caption}</span>}
-        </motion.span>
-      </AnimatePresence>
+      <span className={styles.headText}>
+        <span className={styles.headName}>{column.name}</span>
+        {column.caption && <span className={styles.headCaption}>{column.caption}</span>}
+      </span>
     </div>)}
   </div>;
 
@@ -136,12 +131,9 @@ export function ComparisonTable({
       </header>
 
       {narrow && others.length > 1 && <div className={styles.picker} role="group" aria-label={`Compare ${own.name} with`}>
-        <LayoutGroup id={`${uid}-picker`}>
-          {others.map(column => <button key={column.id} type="button" className={styles.pick} aria-pressed={column.id === compareWith} onClick={() => setCompareWith(column.id)}>
-            {column.id === compareWith && <motion.span layoutId="pick" className={styles.pickHighlight} transition={reduced ? { duration: 0 } : morph} />}
-            <span>{column.name}</span>
-          </button>)}
-        </LayoutGroup>
+        {others.map(column => <button key={column.id} type="button" className={styles.pick} aria-pressed={column.id === compareWith} onClick={() => setCompareWith(column.id)}>
+          <span>{column.name}</span>
+        </button>)}
       </div>}
 
       <div className={styles.scroller} style={maxHeight !== undefined ? { maxHeight, overflowY: "auto" } : undefined} tabIndex={maxHeight !== undefined ? 0 : undefined} aria-label={maxHeight !== undefined ? title : undefined} role={maxHeight !== undefined ? "region" : undefined}>
@@ -150,28 +142,23 @@ export function ComparisonTable({
           {sections.map(section => {
             const rows = differencesOnly ? section.rows.filter(row => differs(row.values)) : section.rows;
             return <div role="rowgroup" key={section.id} className={styles.section}>
-              <AnimatePresence initial={false}>
-                {rows.length > 0 && <motion.div key="title" role="row" className={styles.sectionRow} initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={reduced ? { duration: 0 } : smooth}>
+              {rows.length > 0 && <div role="row" className={styles.sectionRow}>
                   <div role="rowheader" className={styles.sectionTitle}>{section.title}</div>
                   {visible.map(column => <div key={column.id} role="cell" className={styles.band} data-own={column === own || undefined} />)}
-                </motion.div>}
+                </div>}
                 {rows.map(row => {
-                  const index = rowIndex++;
-                  return <motion.div key={row.id} role="row" className={styles.row} initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={reduced ? { duration: 0 } : smooth}>
+                  return <div key={row.id} role="row" className={styles.row}>
                     <div role="rowheader" className={styles.feature}>
                       <span>{row.feature}</span>
                       {row.hint && <span className={styles.hint}>{row.hint}</span>}
                     </div>
                     {visible.map(column => <div key={column === own ? "own" : narrow ? "other" : column.id} role="cell" className={styles.cell} data-own={column === own || undefined}>
-                      <AnimatePresence mode="popLayout" initial={false}>
-                        <motion.span key={`${column.id}`} className={styles.cellInner} initial={reduced ? { opacity: 0 } : { opacity: 0, scale: .8 }} animate={{ opacity: 1, scale: 1 }} exit={reduced ? { opacity: 0 } : { opacity: 0, scale: .8 }} transition={snappy}>
-                          <Mark value={row.values[column.id]} own={column === own} index={index} reduced={reduced} />
-                        </motion.span>
-                      </AnimatePresence>
+                      <span className={styles.cellInner}>
+                        <Mark value={row.values[column.id]} own={column === own} />
+                      </span>
                     </div>)}
-                  </motion.div>;
+                  </div>;
                 })}
-              </AnimatePresence>
             </div>;
           })}
           <div role="rowgroup">
@@ -184,13 +171,11 @@ export function ComparisonTable({
               {visible.map(column => <div key={column.id} role="cell" className={styles.footCell} data-own={column === own || undefined}>
                 {column === own && cta && (cta.href && !cta.onClick
                   ? <a className={styles.cta} href={cta.href}>{cta.label}</a>
-                  : <motion.button type="button" layout={!reduced} className={styles.cta} style={{ borderRadius: 9999 }} data-done={ctaDone || undefined} whileTap={reduced ? undefined : { scale: .97 }} transition={morph} onClick={() => { cta.onClick?.(); if (cta.doneLabel) setCtaDone(true); }}>
-                    <AnimatePresence mode="popLayout" initial={false}>
-                      <motion.span key={ctaDone ? "done" : "idle"} layout={reduced ? false : "position"} className={styles.ctaLabel} initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8, filter: "blur(2px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={reduced ? { opacity: 0 } : { opacity: 0, y: -8, filter: "blur(2px)" }} transition={{ duration: motionTokens.duration.standard, ease: [...motionTokens.ease.standard] }}>
-                        {ctaDone ? <><Check size={14} strokeWidth={2} aria-hidden="true" />{cta.doneLabel}</> : cta.label}
-                      </motion.span>
-                    </AnimatePresence>
-                  </motion.button>)}
+                  : <button type="button" className={styles.cta} data-done={ctaDone || undefined} onClick={() => { cta.onClick?.(); if (cta.doneLabel) setCtaDone(true); }}>
+                    <span className={styles.ctaLabel}>
+                      {ctaDone ? <><Check size={14} strokeWidth={2} aria-hidden="true" />{cta.doneLabel}</> : cta.label}
+                    </span>
+                  </button>)}
               </div>)}
             </div>
           </div>

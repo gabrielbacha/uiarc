@@ -2,13 +2,11 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Check, Database, Minus, Split } from "lucide-react";
 import { Button } from "@/registry/components/button/button";
-import { motionTokens } from "@/lib/motion-tokens";
 import { ActionLink } from "./hero-content";
 import type { HeroAction } from "./hero-content";
-import { ease, heroGroup, heroRise, useHeroReducedMotion } from "./hero-motion";
+import { useHeroReducedMotion } from "./hero-motion";
 import shell from "./hero-section.module.css";
 import styles from "./hero-relay.module.css";
 
@@ -78,18 +76,19 @@ const logo = (name: string) => <span className={styles.logo} style={{ background
 export interface HeroRelayProps {
   primaryAction?: HeroAction;
   secondaryAction?: HeroAction;
+  /** Fork (MOTION.md): no effect; the hero no longer plays an entrance. */
   animateIn?: boolean;
   className?: string;
 }
 
 /**
  * Split hero, one full screen: the copy beside a live workflow graph on a dotted canvas. Sample Stripe events arrive on their
- * own and run the workflow node by node; the data draws along each edge, the branch decides which actions run, and every step
- * reports its time. "Send test event" runs the next sample at once. The run pauses off screen, and under reduced motion each
+ * own and run the workflow node by node; each edge lights as the data reaches it, the branch decides which actions run, and
+ * every step reports its time. Fork (MOTION.md): edges light with a short fade instead of drawing, node states pop in over
+ * 120ms, and the copy and canvas no longer rise in. "Send test event" runs the next sample at once. The run pauses off screen, and under reduced motion each
  * event shows its finished run without playing.
  */
-export function HeroRelay({ primaryAction = { label: "Start building", doneLabel: "Workspace created" }, secondaryAction = { label: "Read the docs", doneLabel: "Opening docs" }, animateIn = true, className }: HeroRelayProps) {
-  const item = heroRise;
+export function HeroRelay({ primaryAction = { label: "Start building", doneLabel: "Workspace created" }, secondaryAction = { label: "Read the docs", doneLabel: "Opening docs" }, className }: HeroRelayProps) {
   const reduced = useHeroReducedMotion();
   const root = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -142,25 +141,19 @@ export function HeroRelay({ primaryAction = { label: "Start building", doneLabel
   const status = (id: NodeId) => statusOf(id, phase, event);
   const narrow = mode === "narrow";
 
-  // Reduced motion: Motion skips every transform (rise, tilt entrance); opacity still fades briefly.
-  return <MotionConfig reducedMotion="user"><section ref={root} className={[shell.hero, shell.screen, styles.hero, className].filter(Boolean).join(" ")}>
+  return <section ref={root} className={[shell.hero, shell.screen, styles.hero, className].filter(Boolean).join(" ")}>
     <div className={styles.inner}>
-      <motion.div className={styles.copy} variants={heroGroup} initial={animateIn ? "hidden" : false} animate="shown">
-        <motion.h1 variants={item} className={[shell.title, styles.title].join(" ")}>Every event, handled in milliseconds</motion.h1>
-        <motion.p variants={item} className={[shell.description, styles.description].join(" ")}>Relay turns webhooks from Stripe, GitHub and Postgres into typed workflows with retries, branches and a trace of every run. Write steps in TypeScript, or wire them on the canvas.</motion.p>
-        <motion.div variants={item} className={styles.actions}>
+      <div className={styles.copy}>
+        <h1 className={[shell.title, styles.title].join(" ")}>Every event, handled in milliseconds</h1>
+        <p className={[shell.description, styles.description].join(" ")}>Relay turns webhooks from Stripe, GitHub and Postgres into typed workflows with retries, branches and a trace of every run. Write steps in TypeScript, or wire them on the canvas.</p>
+        <div className={styles.actions}>
           <ActionLink action={primaryAction} kind="primary" />
           <ActionLink action={secondaryAction} kind="secondary" />
-        </motion.div>
-        <motion.p variants={item} className={styles.fine}>Free for 10,000 runs a month. No card needed.</motion.p>
-      </motion.div>
+        </div>
+        <p className={styles.fine}>Free for 10,000 runs a month. No card needed.</p>
+      </div>
 
-      <motion.div
-        className={styles.canvas}
-        initial={animateIn ? { opacity: 0, y: 24 } : false}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 1, ease: ease.enter, delay: .28 }}
-      >
+      <div className={styles.canvas}>
         <div className={styles.toolbar}>
           <span className={styles.file}><i className={styles.live} data-on={visible || reduced || undefined} aria-hidden="true" />on-invoice-paid.ts</span>
           <Button variant="secondary" size="sm" onClick={sendTest}>Send test event</Button>
@@ -174,13 +167,7 @@ export function HeroRelay({ primaryAction = { label: "Start building", doneLabel
                 const lit = phase >= edge.phase && !skipped;
                 return <g key={`${edge.from}-${edge.to}`}>
                   <path d={d} className={styles.wire} data-skipped={skipped || undefined} />
-                  <motion.path
-                    d={d}
-                    className={styles.flow}
-                    initial={false}
-                    animate={{ pathLength: lit ? 1 : 0, opacity: lit ? 1 : 0 }}
-                    transition={lit && !reduced ? { pathLength: { duration: PHASES[edge.phase]! / 1000, ease: ease.inOut }, opacity: { duration: .08 } } : { duration: 0 }}
-                  />
+                  <path d={d} className={styles.flow} data-lit={lit || undefined} />
                 </g>;
               })}
             </svg>
@@ -201,25 +188,15 @@ export function HeroRelay({ primaryAction = { label: "Start building", doneLabel
 
             {!narrow && <div className={styles.summary} style={{ top: layout.summary, width: layout.width }}>
               <span className={styles.event}><code>invoice.paid</code><span>Run <span className={styles.num}>{run.count.toLocaleString("en-US")}</span></span></span>
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.span
-                  key={phase === DONE ? `done-${run.count}` : phase === 0 ? "waiting" : "running"}
-                  className={styles.result}
-                  data-done={phase === DONE || undefined}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: motionTokens.duration.fast, ease: ease.standard }}
-                >
+              <span className={styles.result} data-done={phase === DONE || undefined}>
                   {phase === DONE ? <><Check size={14} strokeWidth={2} aria-hidden="true" /><span>Completed in <span className={styles.num}>{event.total} ms</span></span></> : phase === 0 ? "Waiting for the next event" : <><i className={styles.spinner} aria-hidden="true" />Running</>}
-                </motion.span>
-              </AnimatePresence>
+              </span>
             </div>}
           </div>
         </div>
-      </motion.div>
+      </div>
     </div>
-  </section></MotionConfig>;
+  </section>;
 }
 
 function RelayNode({ box, status, icon, title, sub, meta, compact = false }: { box: Box; status: Status; icon: ReactNode; title: string; sub: string; meta?: string; compact?: boolean }) {
@@ -230,21 +207,12 @@ function RelayNode({ box, status, icon, title, sub, meta, compact = false }: { b
       <small>{sub}</small>
     </span>
     <span className={styles.state}>
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span
-          key={status}
-          className={styles.stateInner}
-          initial={{ opacity: 0, scale: .6 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: .6 }}
-          transition={motionTokens.spring.snappy}
-        >
+      <span key={status} className={styles.stateInner}>
           {status === "running" ? <i className={styles.spinner} role="img" aria-label="Running" />
             : status === "done" ? <>{meta && <span className={styles.meta}>{meta}</span>}<Check size={14} strokeWidth={2} className={styles.check} role="img" aria-label="Done" /></>
             : status === "skipped" ? <Minus size={14} strokeWidth={2} className={styles.skip} role="img" aria-label="Skipped" />
             : <i className={styles.pending} role="img" aria-label="Waiting" />}
-        </motion.span>
-      </AnimatePresence>
+      </span>
     </span>
   </div>;
 }

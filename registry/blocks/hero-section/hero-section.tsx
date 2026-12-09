@@ -19,12 +19,12 @@ export type HeroSectionVariant = "centered" | "split" | "minimal";
 
 export interface HeroSectionProps {
   /**
-   * `centered` is a headline over a drifting mesh with a live dashboard rising from the bottom edge, `split` sets the copy
+   * `centered` is a headline over a mesh with a live dashboard at the bottom edge, `split` sets the copy
    * beside a live workflow graph that runs sample events node by node, and `minimal` is large type over a mesh gradient.
    * Each design fills one full screen.
    */
   variant?: HeroSectionVariant;
-  /** Plays the entrance once on mount. Defaults to true. */
+  /** Fork (MOTION.md): no effect; the heroes no longer play an entrance. */
   animateIn?: boolean;
   /** The main call to action. With `doneLabel` and no `href`, the button confirms in place. */
   primaryAction?: HeroAction | null;
@@ -49,7 +49,7 @@ export interface HeroSectionProps {
 }
 
 /**
- * A full screen landing page hero in three designs: a product screenshot in perspective over a drifting mesh, a live workflow
+ * A full screen landing page hero in three designs: a product screenshot in perspective over a mesh, a live workflow
  * graph that routes sample events, and editorial type over a mesh gradient.
  */
 export function HeroSection({ variant = "centered", animateIn = true, primaryAction, secondaryAction, title, description, announcement, install, media, meta, className }: HeroSectionProps) {
@@ -67,8 +67,8 @@ const variantOptions = [
 ];
 
 /**
- * Preview: the hero, full screen, with a small glass switch floating over its top edge. The switch takes no space of its own,
- * so every design fills the screen exactly. Switching replays the entrance.
+ * Preview: the hero, full screen, with a small switch floating over its top edge. The switch takes no space of its own,
+ * so every design fills the screen exactly.
  */
 export function HeroSectionBlock({ variant: initial = "centered" }: { variant?: HeroSectionVariant }) {
   const [variant, setVariant] = useState<HeroSectionVariant>(initial);

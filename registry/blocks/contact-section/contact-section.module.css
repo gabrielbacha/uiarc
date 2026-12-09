@@ -10,8 +10,12 @@
 .facts li { display: flex; min-height: 32px; align-items: center; gap: var(--space-2); color: var(--text-secondary); font-size: var(--text-sm); }
 .facts svg { flex: none; }
 
-/* Morphing surface: height springs between faces; the leaving face floats out of flow. */
-.morph { position: relative; overflow: hidden; }
+/* Fork (MOTION.md): the surface swaps its face at once; a new face, an error and a confirmation note fade in (opacity only). */
+.morph { position: relative; }
+.fadeIn, .failure, .confirmNote { animation: fade-in var(--duration-standard) var(--ease-out); }
+.successMark svg { animation: pop-in var(--duration-fast) var(--ease-out); }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes pop-in { from { opacity: 0; scale: .6; } }
 .face { width: 100%; }
 
 .formCard { border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); }
@@ -21,11 +25,10 @@
 .topicField { display: grid; }
 .fieldLabel { margin-bottom: var(--space-2); color: var(--foreground); font-size: var(--text-sm); font-weight: 500; line-height: var(--leading-body); }
 .topics { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.topic { position: relative; isolation: isolate; height: var(--control-height-sm); border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 0 var(--space-4); background: none; color: var(--text-secondary); font: inherit; font-size: var(--text-sm); font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard); }
-.topic[aria-checked="true"] { border-color: transparent; color: var(--control-glyph); }
+.topic { position: relative; height: var(--control-height-sm); border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 0 var(--space-4); background: none; color: var(--text-secondary); font: inherit; font-size: var(--text-sm); font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard); }
+.topic[aria-checked="true"] { border-color: var(--control-on); background: var(--control-on); color: var(--control-glyph); }
 @media (hover: hover) and (pointer: fine) { .topic:not([aria-checked="true"]):hover { border-color: var(--border-strong); color: var(--foreground); } }
-.topicHighlight { position: absolute; z-index: -1; inset: -1px; border-radius: inherit; background: var(--control-on); }
-.failure { overflow: hidden; margin: 0; color: var(--danger); font-size: var(--text-sm); }
+.failure { margin: 0; color: var(--danger); font-size: var(--text-sm); }
 .submitRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-4); }
 .fine { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
 
@@ -35,11 +38,11 @@
 .successTitle { margin: 0; font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 500; letter-spacing: var(--tracking-display); line-height: var(--leading-display); }
 .successText { max-width: 360px; margin: 0 0 var(--space-3); color: var(--text-secondary); font-size: var(--text-sm); line-height: 1.55; }
 
-/* Channels: a tab list beside one detail surface that morphs to each channel. */
+/* Channels: a tab list beside one detail surface for the chosen channel. */
 .channels { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); align-items: start; gap: var(--space-6); }
 .channelList { display: grid; gap: 2px; }
-.channel { position: relative; isolation: isolate; display: flex; align-items: center; gap: var(--space-3); border: 0; border-radius: 16px; padding: var(--space-3) var(--space-4); background: none; color: var(--foreground); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.channelHighlight { position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--surface-muted); }
+.channel { position: relative; display: flex; align-items: center; gap: var(--space-3); border: 0; border-radius: 16px; padding: var(--space-3) var(--space-4); background: none; color: var(--foreground); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.channel[aria-selected="true"] { background: var(--surface-muted); }
 .channelIcon { display: flex; flex: none; color: var(--text-muted); transition: color var(--duration-fast) var(--ease-standard); }
 .channel[aria-selected="true"] .channelIcon { color: var(--accent); }
 .channelText { display: grid; gap: 1px; min-width: 0; }
@@ -95,4 +98,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .topic, .channelIcon, .statusDot { transition: none; }
+  .successMark svg { animation: none; }
 }

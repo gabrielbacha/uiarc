@@ -42,7 +42,8 @@
 .edges { position: absolute; inset: 0; overflow: visible; }
 .wire { fill: none; stroke: var(--wire); stroke-width: 1.25; }
 .wire[data-skipped] { stroke-dasharray: 3 4; opacity: .7; }
-.flow { fill: none; stroke: var(--accent); stroke-width: 1.75; stroke-linecap: round; }
+.flow { fill: none; stroke: var(--accent); stroke-width: 1.75; stroke-linecap: round; opacity: 0; transition: opacity var(--duration-standard) var(--ease-out); }
+.flow[data-lit] { opacity: 1; }
 
 /* A node: what the step is, what it found, and its state. The running step takes the accent. */
 .node {
@@ -61,7 +62,8 @@
 .text strong { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .text small { overflow: hidden; color: var(--text-muted); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
 .state { display: grid; flex: none; justify-items: end; }
-.stateInner { display: inline-flex; align-items: center; gap: 6px; }
+.stateInner { display: inline-flex; align-items: center; gap: 6px; animation: state-in var(--duration-fast) var(--ease-out); }
+@keyframes state-in { from { opacity: 0; scale: .6; } }
 .meta { color: var(--text-muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 .check { color: var(--success); }
 .skip { color: var(--text-muted); }
@@ -98,5 +100,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation: none; }
-  .node, .live { transition: none; }
+  .node, .live, .flow { transition: none; }
+  .stateInner { animation: none; }
 }

@@ -1,14 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useId, useRef, useState, type FormEvent } from "react";
-import { AnimatePresence, LayoutGroup, animate, motion, useMotionValue, useReducedMotion, type Transition, type Variants } from "motion/react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Check, KeyRound } from "lucide-react";
 import { Avatar } from "@/registry/components/avatar/avatar";
 import { Button } from "@/registry/components/button/button";
 import { Input } from "@/registry/components/input/input";
 import { OtpInput } from "@/registry/components/otp-input/otp-input";
 import { avatar } from "@/lib/media";
-import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./sign-in.module.css";
 
 type Step = "email" | "code" | "done";
@@ -21,7 +19,6 @@ export interface SignInProps {
   /** Called once the simulated sign in succeeds. */
   onSignIn?: (account: SignInAccount, method: SignInMethod) => void;
 }
-type StepCustom = { direction: number; reduce: boolean; still?: boolean };
 
 const RESEND_SECONDS = 30;
 const providers: Provider[] = ["Google", "Apple", "GitHub"];
@@ -62,68 +59,15 @@ function accountFor(value: string): SignInAccount {
   return { name: parts.slice(0, 2).map(part => part[0]!.toUpperCase() + part.slice(1)).join(" ") || "Arc member", email };
 }
 
-const stepMotion: Variants = {
-  enter: ({ direction, reduce, still }: StepCustom) => still ? { opacity: 1, x: 0, filter: "blur(0px)" } : reduce ? { opacity: 0 } : { opacity: 0, x: direction * 28, filter: `blur(${motionTokens.blur.soft}px)` },
-  center: ({ reduce }: StepCustom) => ({ opacity: 1, x: 0, filter: "blur(0px)", transition: reduce ? { duration: motionTokens.duration.instant } : { x: motionTokens.spring.smooth, opacity: { duration: motionTokens.duration.standard, ease: motionTokens.ease.enter, delay: .05 }, filter: { duration: motionTokens.duration.standard, ease: motionTokens.ease.enter } } }),
-  exit: ({ direction, reduce }: StepCustom) => reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, x: direction * -20, filter: `blur(${motionTokens.blur.soft}px)`, transition: { x: motionTokens.spring.smooth, opacity: { duration: motionTokens.duration.exit, ease: motionTokens.ease.standard }, filter: { duration: motionTokens.duration.exit } } },
-};
-/** Seconds roll down while the timer runs and back up when a new code restarts it. */
-const roll: Variants = {
-  enter: (direction: number) => ({ opacity: 0, y: `${-0.7 * direction}em`, filter: `blur(${motionTokens.blur.subtle}px)` }),
-  center: { opacity: 1, y: 0, filter: "blur(0px)" },
-  exit: (direction: number) => ({ opacity: 0, y: `${0.7 * direction}em`, filter: `blur(${motionTokens.blur.subtle}px)` }),
-};
-
-function RollingTime({ seconds, reduce }: { seconds: number; reduce: boolean }) {
-  const [shown, setShown] = useState({ seconds, direction: 1 });
-  if (shown.seconds !== seconds) setShown({ seconds, direction: seconds < shown.seconds ? 1 : -1 });
-  const text = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-  const transition: Transition = reduce ? { duration: 0 } : { y: motionTokens.spring.snappy, opacity: { duration: motionTokens.duration.fast }, filter: { duration: motionTokens.duration.fast } };
-  return <span className={styles.time}>{text.split("").map((character, index) => <span key={index} className={styles.timeColumn}>
-    <AnimatePresence initial={false} mode="popLayout" custom={shown.direction}><motion.span key={character} custom={shown.direction} variants={roll} initial="enter" animate="center" exit="exit" transition={transition}>{character}</motion.span></AnimatePresence>
-  </span>)}</span>;
-}
-
-/** The card follows its content on a spring only while the step changes; otherwise it stays auto, so field messages open without lag. */
-function useStepHeight(step: Step, reduce: boolean) {
-  const track = useRef<HTMLDivElement>(null);
-  const height = useMotionValue<number | "auto">("auto");
-  const measured = useRef(0);
-  const gliding = useRef(false);
-  const lastStep = useRef(step);
-  const glide = useCallback((to: number) => {
-    gliding.current = true;
-    animate(height, to, { ...motionTokens.spring.smooth, onComplete: () => { gliding.current = false; height.jump("auto"); } });
-  }, [height]);
-  useEffect(() => {
-    const node = track.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (!entry) return;
-      measured.current = entry.borderBoxSize?.[0]?.blockSize ?? node.offsetHeight;
-      if (gliding.current) glide(measured.current);
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [glide]);
-  useLayoutEffect(() => {
-    if (lastStep.current === step) return;
-    lastStep.current = step;
-    const current = height.get();
-    const from = typeof current === "number" ? current : measured.current;
-    const to = track.current?.offsetHeight ?? 0;
-    if (reduce || !from || !to) { gliding.current = false; height.jump("auto"); return; }
-    if (current === "auto") height.jump(from);
-    glide(to);
-  }, [step, reduce, height, glide]);
-  return { track, height };
-}
-
+/**
+ * Fork (MOTION.md): steps change at once (a new step fades in, opacity only) and the card takes its new height at once;
+ * no blur slide, shared avatar morph, ring draw, staggered rise, rolling seconds or text crossfades. The success badge
+ * pops in over 120ms.
+ */
 export function SignIn({ demoCode = "123456", onSignIn }: SignInProps) {
-  const id = useId();
-  const reduce = !!useReducedMotion();
   const [step, setStep] = useState<Step>("email");
-  const [direction, setDirection] = useState(1);
+  // The first step shows without an entrance; later steps fade in.
+  const [moved, setMoved] = useState(false);
   const [email, setEmail] = useState("");
   const [touched, setTouched] = useState(false);
   const [attempted, setAttempted] = useState(false);
@@ -139,17 +83,10 @@ export function SignIn({ demoCode = "123456", onSignIn }: SignInProps) {
   const doneRef = useRef<HTMLHeadingElement>(null);
   const focusNext = useRef<"email" | "done" | null>(null);
   const timers = useRef<number[]>([]);
-  const { track, height } = useStepHeight(step, reduce);
 
   const emailError = (touched || attempted) && !isEmail(email) ? (email.trim() ? "Enter a full address, like name@example.com." : "Enter your email address.") : "";
   const suggestion = touched || attempted ? suggestionFor(email) : "";
-  const custom: StepCustom = { direction, reduce };
-  const avatarTransition: Transition = reduce ? { duration: 0 } : motionTokens.spring.morph;
-  const rise = (index: number) => ({
-    initial: reduce ? { opacity: 0 } : { opacity: 0, y: 10, filter: `blur(${motionTokens.blur.soft}px)` },
-    animate: { opacity: 1, y: 0, filter: "blur(0px)" },
-    transition: (reduce ? { duration: motionTokens.duration.instant } : { y: { ...motionTokens.spring.smooth, delay: .14 + index * motionTokens.stagger.line }, opacity: { duration: motionTokens.duration.standard, ease: motionTokens.ease.enter, delay: .14 + index * motionTokens.stagger.line }, filter: { duration: motionTokens.duration.standard, delay: .14 + index * motionTokens.stagger.line } }) as Transition,
-  });
+  const stepClass = moved ? `${styles.step} ${styles.enter}` : styles.step;
 
   useEffect(() => { const pending = timers.current; return () => pending.forEach(window.clearTimeout); }, []);
   useEffect(() => {
@@ -165,14 +102,14 @@ export function SignIn({ demoCode = "123456", onSignIn }: SignInProps) {
   }, [step]);
 
   function later(run: () => void, ms: number) { timers.current.push(window.setTimeout(run, ms)); }
-  function go(next: Step, towards: number, focus: "email" | "done" | null = null) { focusNext.current = focus; setDirection(towards); setStep(next); }
+  function go(next: Step, focus: "email" | "done" | null = null) { focusNext.current = focus; setMoved(true); setStep(next); }
   const focusCode = () => codeRef.current?.querySelector("input")?.focus();
 
   function complete(next: SignInAccount, how: SignInMethod) {
     setBusy(null);
     setAccount(next);
     setMethod(how);
-    go("done", 1, "done");
+    go("done", "done");
     setStatus(`Signed in with ${how === "Email code" ? "an email code" : how}`);
     onSignIn?.(next, how);
   }
@@ -190,7 +127,7 @@ export function SignIn({ demoCode = "123456", onSignIn }: SignInProps) {
       setCode("");
       setCodeError("");
       setResendIn(RESEND_SECONDS);
-      go("code", 1);
+      go("code");
       setStatus("Code sent");
     }, 800);
   }
@@ -235,7 +172,7 @@ export function SignIn({ demoCode = "123456", onSignIn }: SignInProps) {
   function changeEmail() {
     if (busy) return;
     setAttempted(false);
-    go("email", -1, "email");
+    go("email", "email");
     setStatus("Edit your email");
   }
 
@@ -251,26 +188,22 @@ export function SignIn({ demoCode = "123456", onSignIn }: SignInProps) {
     setTouched(false);
     setAttempted(false);
     setCode("");
-    go("email", -1, "email");
+    go("email", "email");
     setStatus("Signed out");
   }
 
   return (
     <section className={styles.signIn} aria-label="Sign in">
-      <LayoutGroup id={id}>
-        <motion.div className={styles.viewport} style={{ height }}>
-          <div ref={track} className={styles.track}>
-            <AnimatePresence mode="popLayout" initial={false} custom={custom}>
-              {step === "email" && <motion.div key="email" className={styles.step} custom={custom} variants={stepMotion} initial="enter" animate="center" exit="exit">
+      <div className={styles.viewport}>
+          <div className={styles.track}>
+              {step === "email" && <div key="email" className={stepClass}>
                 <div className={styles.heading}><h2>Sign in to Arc</h2><p>Enter your email and we will send you a 6 digit code.</p></div>
                 <form className={styles.form} onSubmit={submitEmail} noValidate>
                   <div className={styles.fieldGroup}>
                     <Input ref={emailRef} label="Email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="name@example.com" value={email} readOnly={busy === "email"} error={emailError} onChange={event => setEmail(event.target.value)} onBlur={() => { if (email.trim()) setTouched(true); }} />
-                    <AnimatePresence initial={false}>
-                      {suggestion && <motion.div key="suggestion" className={styles.suggestion} initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={reduce ? { duration: 0 } : { height: motionTokens.spring.smooth, opacity: { duration: motionTokens.duration.fast } }}>
-                        <p>Did you mean <button type="button" className={styles.textButton} aria-label={`Use ${suggestion}`} onClick={applySuggestion}>{suggestion}</button>?</p>
-                      </motion.div>}
-                    </AnimatePresence>
+                    {suggestion && <div className={styles.suggestion}>
+                      <p>Did you mean <button type="button" className={styles.textButton} aria-label={`Use ${suggestion}`} onClick={applySuggestion}>{suggestion}</button>?</p>
+                    </div>}
                   </div>
                   <Button type="submit" className={styles.wide} loading={busy === "email"}>Continue</Button>
                 </form>
@@ -281,12 +214,12 @@ export function SignIn({ demoCode = "123456", onSignIn }: SignInProps) {
                     {providers.map(provider => <Button key={provider} type="button" variant="secondary" className={styles.ssoButton} aria-label={`Continue with ${provider}`} loading={busy === provider} onClick={() => signInWith(provider)}>{provider === "Google" ? <GoogleLogo /> : <svg className={styles.providerMark} width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={providerMarks[provider]} /></svg>}{provider}</Button>)}
                   </div>
                 </div>
-              </motion.div>}
+              </div>}
 
-              {step === "code" && <motion.div key="code" className={styles.step} custom={custom} variants={stepMotion} initial="enter" animate="center" exit="exit">
+              {step === "code" && <div key="code" className={stepClass}>
                 <div className={styles.heading}><h2>Check your email</h2><p>Enter the 6 digit code we sent. It expires in 10 minutes.</p></div>
                 <div className={styles.identity}>
-                  <motion.span layoutId="account-avatar" className={`${styles.avatarMover} ${styles.avatarSmall}`} transition={avatarTransition}><Avatar name={account.name} src={account.photo} size="xl" className={styles.avatarFill} /></motion.span>
+                  <span className={`${styles.avatarMover} ${styles.avatarSmall}`}><Avatar name={account.name} src={account.photo} size="xl" className={styles.avatarFill} /></span>
                   <span className={styles.identityEmail}>{account.email}</span>
                   <Button type="button" variant="ghost" size="sm" aria-label="Change email" onClick={changeEmail}>Change</Button>
                 </div>
@@ -295,38 +228,32 @@ export function SignIn({ demoCode = "123456", onSignIn }: SignInProps) {
                   <Button type="submit" className={styles.wide} loading={busy === "code"}>Verify</Button>
                 </form>
                 <button type="button" className={styles.resend} aria-disabled={resendIn > 0 || undefined} aria-label={resendIn > 0 ? `Resend code, available in ${resendIn} seconds` : "Resend code"} onClick={resend}>
-                  <AnimatePresence mode="popLayout" initial={false}>
-                    <motion.span key={resendIn > 0 ? "wait" : "ready"} className={styles.resendLabel} initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6, filter: `blur(${motionTokens.blur.soft}px)` }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -4, filter: `blur(${motionTokens.blur.subtle}px)`, transition: { duration: motionTokens.duration.fast } }} transition={reduce ? { duration: motionTokens.duration.instant } : { duration: motionTokens.duration.standard, ease: motionTokens.ease.enter }}>
-                      {resendIn > 0 ? <>Resend code in <RollingTime seconds={resendIn} reduce={reduce} /></> : "Resend code"}
-                    </motion.span>
-                  </AnimatePresence>
+                  <span className={styles.resendLabel}>
+                    {resendIn > 0 ? <>Resend code in <span className={styles.time}>{`${Math.floor(resendIn / 60)}:${String(resendIn % 60).padStart(2, "0")}`}</span></> : "Resend code"}
+                  </span>
                 </button>
-              </motion.div>}
+              </div>}
 
-              {step === "done" && <motion.div key="done" className={styles.step} custom={{ ...custom, still: true }} variants={stepMotion} initial="enter" animate="center" exit="exit">
+              {step === "done" && <div key="done" className={stepClass}>
                 <div className={styles.avatarStage}>
-                  <svg className={styles.ring} viewBox="0 0 96 96" aria-hidden="true"><motion.circle cx="48" cy="48" r="47" fill="none" stroke="currentColor" strokeWidth="1.5" initial={reduce ? false : { pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ pathLength: { duration: motionTokens.duration.considered * 1.25, ease: motionTokens.ease.inOut, delay: .22 }, opacity: { duration: motionTokens.duration.instant, delay: .22 } }} /></svg>
-                  <motion.span layoutId="account-avatar" className={`${styles.avatarMover} ${styles.avatarLarge}`} initial={method === "Email code" || reduce ? false : { opacity: 0, scale: .7 }} animate={{ opacity: 1, scale: 1 }} transition={avatarTransition}><Avatar name={account.name} src={account.photo} size="xl" className={styles.avatarFill} /></motion.span>
-                  <motion.span className={styles.badge} aria-hidden="true" initial={reduce ? false : { opacity: 0, scale: .4 }} animate={{ opacity: 1, scale: 1 }} transition={{ ...motionTokens.spring.snappy, delay: .78 }}><Check size={14} strokeWidth={2.25} /></motion.span>
+                  <svg className={styles.ring} viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="47" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+                  <span className={`${styles.avatarMover} ${styles.avatarLarge}`}><Avatar name={account.name} src={account.photo} size="xl" className={styles.avatarFill} /></span>
+                  <span className={styles.badge} aria-hidden="true"><Check size={14} strokeWidth={2.25} /></span>
                 </div>
-                <motion.div className={styles.heading} {...rise(0)}><h2 ref={doneRef} tabIndex={-1}>Welcome back, {account.name.split(" ")[0]}</h2><p className={styles.email}>{account.email}</p></motion.div>
-                <motion.dl className={styles.details} {...rise(1)}>
+                <div className={styles.heading}><h2 ref={doneRef} tabIndex={-1}>Welcome back, {account.name.split(" ")[0]}</h2><p className={styles.email}>{account.email}</p></div>
+                <dl className={styles.details}>
                   <div><dt>Signed in with</dt><dd>{method}</dd></div>
                   <div><dt>This browser</dt><dd>Remembered for 30 days</dd></div>
-                </motion.dl>
-                <motion.div {...rise(2)}><Button type="button" variant="secondary" className={styles.wide} onClick={signOut}>Sign out</Button></motion.div>
-              </motion.div>}
-            </AnimatePresence>
+                </dl>
+                <div><Button type="button" variant="secondary" className={styles.wide} onClick={signOut}>Sign out</Button></div>
+              </div>}
           </div>
-        </motion.div>
-      </LayoutGroup>
+      </div>
 
       <footer className={styles.footer}>
         <p className={styles.srOnly} role="status" aria-live="polite">{status}</p>
         <span className={styles.status} aria-hidden="true">
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span key={status} initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6, filter: `blur(${motionTokens.blur.soft}px)` }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -4, filter: `blur(${motionTokens.blur.subtle}px)`, transition: { duration: motionTokens.duration.fast } }} transition={reduce ? { duration: motionTokens.duration.instant } : { duration: motionTokens.duration.standard, ease: motionTokens.ease.enter }}>{status}</motion.span>
-          </AnimatePresence>
+          <span>{status}</span>
         </span>
         <span className={styles.switch}>No account? <button type="button" className={styles.textButton} onClick={() => setStatus("Sign up opens in your app")}>Sign up</button></span>
       </footer>

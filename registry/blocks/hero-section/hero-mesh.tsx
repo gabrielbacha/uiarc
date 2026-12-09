@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from "react";
 import type { CSSProperties } from "react";
-import { useReducedMotion } from "motion/react";
 import styles from "./hero-mesh.module.css";
 
 /**
@@ -21,7 +20,7 @@ export interface HeroMeshProps {
   points: readonly HeroMeshPoint[];
   /** Film grain, 0 to 1. */
   grain?: number;
-  /** Drift speed. 1 loops every 20 seconds; 0 holds the mesh still. */
+  /** Drift speed. 1 loops every 20 seconds; 0 holds the mesh still. Fork (MOTION.md): defaults to 0, so the drift is opt-in. */
   speed?: number;
   className?: string;
   style?: CSSProperties;
@@ -86,13 +85,12 @@ function cssMesh(points: readonly HeroMeshPoint[]): CSSProperties {
 
 /**
  * A lean, non-editing render of the Gradient mesh: a single WebGL triangle composites each point over the last with the
- * editor's smoothstep falloff and grain, drifting on the editor's seamless loop. It draws at thirty frames a second only while
- * it is on screen and the tab is visible, and draws one still frame under reduced motion.
+ * editor's smoothstep falloff and grain. With a `speed` it drifts on the editor's seamless loop at thirty frames a second, only
+ * while it is on screen and the tab is visible; by default, and under reduced motion, it draws one still frame.
  */
-export function HeroMesh({ points, grain = .35, speed = 1, className, style }: HeroMeshProps) {
+export function HeroMesh({ points, grain = .35, speed = 0, className, style }: HeroMeshProps) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const reduced = !!useReducedMotion();
   const key = JSON.stringify(points);
 
   useEffect(() => {
@@ -158,7 +156,8 @@ export function HeroMesh({ points, grain = .35, speed = 1, className, style }: H
     size();
     draw();
 
-    const moving = !reduced && speed > 0;
+    // The drift is an idle loop, so it stays off under reduced motion as well as at speed 0.
+    const moving = speed > 0 && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     let visible = false, frame = 0, last = 0;
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
@@ -190,7 +189,7 @@ export function HeroMesh({ points, grain = .35, speed = 1, className, style }: H
       document.removeEventListener("visibilitychange", sync);
       delete host.dataset.painted;
     };
-  }, [key, grain, speed, reduced]);
+  }, [key, grain, speed]);
 
   return <div ref={root} className={[styles.mesh, className].filter(Boolean).join(" ")} style={{ ...cssMesh(points), ...style }} aria-hidden="true">
     <canvas ref={canvas} className={styles.canvas} />

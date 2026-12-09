@@ -1,19 +1,16 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { MotionConfig, motion, useReducedMotion } from "motion/react";
 import { BarChart3, BookOpen, ChevronsUpDown, Gauge, LineChart as LineIcon, Search, Settings, Sparkles, Users } from "lucide-react";
 import { LineChart } from "@/registry/components/line-chart/line-chart";
 import { Sparkline } from "@/registry/components/sparkline/sparkline";
 import SegmentedControl from "@/registry/components/segmented-control/segmented-control";
 import { Avatar } from "@/registry/components/avatar/avatar";
 import { avatar } from "@/lib/media";
-import { motionTokens } from "@/lib/motion-tokens";
 import { ActionLink } from "./hero-content";
 import type { HeroAction } from "./hero-content";
 import { HeroMesh } from "./hero-mesh";
 import type { HeroMeshPoint } from "./hero-mesh";
-import { heroGroup, heroRise } from "./hero-motion";
 import { lumenInsight, lumenKpis, lumenMovers, lumenRanges, lumenSeries } from "./hero-lumen-data";
 import type { LumenRange } from "./hero-lumen-data";
 import shell from "./hero-section.module.css";
@@ -47,18 +44,17 @@ const WIDE = 1200, NARROW = 600;
 export interface HeroLumenProps {
   primaryAction?: HeroAction;
   secondaryAction?: HeroAction;
+  /** Fork (MOTION.md): no effect; the hero no longer plays an entrance. */
   animateIn?: boolean;
   className?: string;
 }
 
 /**
- * Centered hero, one full screen: a headline over a drifting mesh, and a live revenue dashboard rising from the bottom edge. The
- * window settles from a tilt as it enters and runs off the bottom of the screen into a fade. It is real markup built from Arc
+ * Centered hero, one full screen: a headline over a mesh, and a live revenue dashboard at the bottom edge that runs off the
+ * screen into a fade. Fork (MOTION.md): no entrance, tilt settle or mesh drift. It is real markup built from Arc
  * charts; its range control works.
  */
-export function HeroLumen({ primaryAction = { label: "Start free trial", doneLabel: "Trial started" }, secondaryAction = { label: "Book a demo", doneLabel: "Demo requested" }, animateIn = true, className }: HeroLumenProps) {
-  const calm = !!useReducedMotion();
-  const item = heroRise;
+export function HeroLumen({ primaryAction = { label: "Start free trial", doneLabel: "Trial started" }, secondaryAction = { label: "Book a demo", doneLabel: "Demo requested" }, className }: HeroLumenProps) {
   const stage = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ width: WIDE, scale: 1 });
 
@@ -81,44 +77,29 @@ export function HeroLumen({ primaryAction = { label: "Start free trial", doneLab
   const narrow = box.width === NARROW;
   const height = narrow ? 700 : 760;
 
-  // Reduced motion: Motion skips every transform (rise, zoom, tilt entrance); opacity still fades briefly.
-  return <MotionConfig reducedMotion="user"><section className={[shell.hero, shell.screen, styles.hero, className].filter(Boolean).join(" ")}>
-    <HeroMesh className={styles.mesh} points={MESH} grain={.18} speed={.55} />
-    <motion.div className={styles.copy} variants={heroGroup} initial={animateIn ? "hidden" : false} animate="shown">
-      <motion.h1 variants={item} className={[shell.title, styles.title].join(" ")}>See every dollar of revenue move</motion.h1>
-      <motion.p variants={item} className={[shell.description, styles.description].join(" ")}>Lumen connects Stripe, HubSpot and your warehouse, then explains each change in MRR the moment it happens. No SQL, no stale spreadsheets.</motion.p>
-      <motion.div variants={item} className={styles.actions}>
+  return <section className={[shell.hero, shell.screen, styles.hero, className].filter(Boolean).join(" ")}>
+    <HeroMesh className={styles.mesh} points={MESH} grain={.18} />
+    <div className={styles.copy}>
+      <h1 className={[shell.title, styles.title].join(" ")}>See every dollar of revenue move</h1>
+      <p className={[shell.description, styles.description].join(" ")}>Lumen connects Stripe, HubSpot and your warehouse, then explains each change in MRR the moment it happens. No SQL, no stale spreadsheets.</p>
+      <div className={styles.actions}>
         <ActionLink action={primaryAction} kind="primary" />
         <ActionLink action={secondaryAction} kind="secondary" />
-      </motion.div>
-      <motion.p variants={item} className={styles.fine}>Free for 14 days. Connects in about four minutes.</motion.p>
-    </motion.div>
+      </div>
+      <p className={styles.fine}>Free for 14 days. Connects in about four minutes.</p>
+    </div>
 
-    <motion.div
-      ref={stage}
-      className={styles.stage}
-      initial={animateIn ? { opacity: 0, y: 56 } : false}
-      animate={{ opacity: 1, y: 0 }}
-      transition={calm ? { duration: motionTokens.duration.standard } : { duration: 1.1, ease: [...motionTokens.ease.enter], delay: .32 }}
-    >
+    <div ref={stage} className={styles.stage}>
       <div className={styles.glow} aria-hidden="true" />
       <div className={styles.perspective}>
-        <motion.div
-          className={styles.tilt}
-          style={{ width: box.width * box.scale, height: height * box.scale }}
-          initial={animateIn ? { rotateX: 22, scale: .94 } : false}
-          animate={{ rotateX: 0, scale: 1 }}
-          transition={{ duration: 1.5, ease: [...motionTokens.ease.enter], delay: .36 }}
-        >
-          {/* The scale is a Motion value rather than a CSS transform, so layout animations inside (the date range highlight)
-              are projected through it and slide exactly between options at any screen width. */}
-          <motion.div className={styles.scaler} style={{ width: box.width, height, scale: box.scale, originX: 0, originY: 0 }}>
+        <div className={styles.tilt} style={{ width: box.width * box.scale, height: height * box.scale }}>
+          <div className={styles.scaler} style={{ width: box.width, height, transform: `scale(${box.scale})` }}>
             <LumenDashboard narrow={narrow} />
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
       </div>
-    </motion.div>
-  </section></MotionConfig>;
+    </div>
+  </section>;
 }
 
 /** The Lumen app window. Everything is content except the range control, which changes the data the whole screen shows. */

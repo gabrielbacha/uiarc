@@ -22,7 +22,9 @@
 .navLabel { position: relative; }
 .chevron { color: var(--text-muted); transition: transform var(--duration-standard) var(--ease-standard); }
 .navItem[data-open] .chevron { transform: rotate(180deg); }
-.hover { position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--surface-muted); }
+/* Fork (MOTION.md): the hover is a CSS background on each item and the current marker sits on its item; nothing glides. */
+.hover { position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--surface-muted); opacity: 0; transition: opacity var(--duration-fast) var(--ease-standard); }
+@media (hover: hover) and (pointer: fine) { .navItem:hover .hover { opacity: 1; } }
 .indicator { position: absolute; right: var(--space-3); bottom: 4px; left: var(--space-3); height: 2px; border-radius: 2px; background: var(--accent); }
 .navItem:has(.chevron) .indicator { right: calc(var(--space-3) + 18px); }
 .header[data-variant="centered"] .indicator { z-index: -1; inset: 0; height: auto; border: 1px solid var(--border); border-radius: inherit; background: var(--surface); box-shadow: var(--shadow-resting); }
@@ -41,10 +43,12 @@
 .menuButton:active { background: var(--surface-muted); }
 .menuIcon { display: grid; place-items: center; }
 
-/* Mega menu panel: one surface whose height springs to each section's content. */
-.panel { position: absolute; top: calc(100% - 4px); right: var(--space-6); left: var(--space-6); overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--shadow-floating); transform-origin: 50% 0; }
+/* Mega menu panel: one surface sized by the open section's content. Fork (MOTION.md): it fades in with a .98 scale over
+   160ms and closes at once; switching sections swaps the content at once. */
+.panel { position: absolute; top: calc(100% - 4px); right: var(--space-6); left: var(--space-6); overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface-raised); box-shadow: var(--shadow-floating); transform-origin: 50% 0; animation: panel-in var(--duration-standard) var(--ease-out); }
+@keyframes panel-in { from { opacity: 0; transform: scale(.98); } }
+@keyframes fade-in { from { opacity: 0; } }
 .face { position: relative; padding: var(--space-3); }
-.face[data-leaving] { position: absolute; top: 0; right: 0; left: 0; pointer-events: none; }
 .faceGrid { display: grid; gap: var(--space-2); }
 .faceGrid[data-featured] { grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); }
 .panelLinks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; margin: 0; padding: 0; list-style: none; }
@@ -56,19 +60,18 @@
 .panelText > span:last-child:not(:first-child) { color: var(--text-muted); font-size: var(--text-sm); }
 .feature { display: grid; align-content: start; gap: 6px; border: 0; border-radius: 18px; padding: var(--space-2) var(--space-2) var(--space-3); background: var(--surface-muted); color: var(--foreground); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
 .featureImage { position: relative; display: block; overflow: hidden; aspect-ratio: 16 / 10; margin-bottom: 4px; border-radius: 12px; background: var(--border); }
-.featureImage img { object-fit: cover; transition: transform var(--duration-considered) var(--ease-standard); }
+.featureImage img { object-fit: cover; }
 .featureTitle { display: inline-flex; align-items: center; gap: 6px; padding: 0 var(--space-1); font-size: var(--text-sm); font-weight: 500; }
 .featureTitle svg { color: var(--text-muted); transition: transform var(--duration-fast) var(--ease-standard); }
 .featureText { padding: 0 var(--space-1); color: var(--text-muted); font-size: var(--text-sm); }
 @media (hover: hover) and (pointer: fine) {
   .panelLink:hover { background: var(--surface-muted); }
-  .feature:hover .featureImage img { transform: scale(1.03); }
   .feature:hover .featureTitle svg { transform: translateX(2px); }
 }
 
-/* Mobile sheet: drops from the bar and pushes nothing; the scrim closes it. */
-.scrim { position: absolute; top: 100%; right: 0; left: 0; height: 100dvh; background: oklch(0% 0 0 / .16); }
-.sheet { position: absolute; top: 100%; right: 0; left: 0; overflow: hidden; border-bottom: 1px solid var(--border); background: var(--background); }
+/* Mobile sheet: opens under the bar and pushes nothing; the scrim closes it. Both fade in. */
+.scrim { position: absolute; top: 100%; right: 0; left: 0; height: 100dvh; background: oklch(0% 0 0 / .16); animation: fade-in var(--duration-standard) var(--ease-out); }
+.sheet { position: absolute; top: 100%; right: 0; left: 0; overflow: hidden; border-bottom: 1px solid var(--border); background: var(--background); animation: fade-in var(--duration-standard) var(--ease-out); }
 /* --site-header-sheet-max lets a header inside a fixed height scroller keep its actions in view. */
 .sheetInner { max-height: var(--site-header-sheet-max, calc(100dvh - 65px)); overflow-y: auto; overscroll-behavior: contain; padding: var(--space-2) var(--space-4) var(--space-5); }
 .sheetList { margin: 0; padding: 0; list-style: none; }
@@ -77,7 +80,7 @@
 .sheetChevron { color: var(--text-muted); transition: transform var(--duration-standard) var(--ease-standard); }
 .sheetRow[aria-expanded="true"] .sheetChevron { transform: rotate(180deg); }
 .sheetDot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-.sheetGroup { overflow: hidden; }
+.sheetGroup { animation: fade-in var(--duration-standard) var(--ease-out); }
 .sheetGroup ul { display: grid; margin: 0; padding: 0 0 var(--space-3); list-style: none; }
 .sheetLink { display: flex; width: 100%; min-height: 44px; align-items: center; gap: var(--space-3); border: 0; border-radius: 12px; padding: 0 var(--space-2); background: none; color: var(--text-secondary); font: inherit; font-size: var(--text-sm); text-align: left; text-decoration: none; cursor: pointer; }
 .sheetLink:active { background: var(--surface-muted); color: var(--foreground); }
@@ -108,7 +111,8 @@
 @container (max-width: 520px) { .pageRow { grid-template-columns: 1fr; } .pageRow span:not(:first-child) { display: none; } .pageHero { padding: 112px var(--space-4) 56px; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .header, .navItem, .chevron, .action, .panelLink, .featureImage img, .featureTitle svg, .sheetChevron { transition: none; }
+  .header, .navItem, .hover, .chevron, .action, .panelLink, .featureTitle svg, .sheetChevron { transition: none; }
+  .panel { animation-name: fade-in; }
   .action:active { transform: none; }
 }
 

@@ -3,13 +3,9 @@
 import { forwardRef, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import Image from "next/image";
-import { AnimatePresence, motion, useAnimate, useReducedMotion } from "motion/react";
-import type { Variants } from "motion/react";
 import { ArrowRight } from "lucide-react";
-import AnimatedCounter from "@/registry/components/animated-counter/animated-counter";
 import SegmentedControl from "@/registry/components/segmented-control/segmented-control";
 import { Switch } from "@/registry/components/switch/switch";
-import { motionTokens } from "@/lib/motion-tokens";
 import { newsletterCopy, newsletterPublication, newsletterReaders } from "./newsletter-signup-data";
 import type { NewsletterIssue, NewsletterPublication } from "./newsletter-signup-data";
 import styles from "./newsletter-signup.module.css";
@@ -28,7 +24,7 @@ export interface NewsletterSignupProps {
   privacyNote?: ReactNode;
   /** Link after the privacy note. Pass null to hide it. */
   privacyLink?: { label: string; href: string } | null;
-  /** Reader count and up to three faces. The count ticks up by one when someone subscribes. Pass null to hide it. */
+  /** Reader count and up to three faces. The count goes up by one when someone subscribes. Pass null to hide it. */
   readers?: { count: number; faces: string[] } | null;
   /** The issue stack. On success the upcoming issue, addressed to the new reader, lands on top. Pass null for a form without the stack. */
   publication?: NewsletterPublication | null;
@@ -39,38 +35,18 @@ export interface NewsletterSignupProps {
 
 type Phase = "idle" | "sending" | "done";
 type Problem = { kind: "invalid" | "failed"; text: string };
-type Bezier = [number, number, number, number];
-const enter = [...motionTokens.ease.enter] as Bezier;
-const standard = [...motionTokens.ease.standard] as Bezier;
 const MESSAGES = {
   empty: "Enter your email address",
   format: "Enter an email like name@company.com",
   failed: "That didn't go through. Your email is kept, so try again.",
 };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-/** How far each issue behind the front one peeks out above it. */
-const STEP = 12;
 
 function validate(value: string): Problem | null {
   const email = value.trim();
   if (!email) return { kind: "invalid", text: MESSAGES.empty };
   if (!EMAIL.test(email)) return { kind: "invalid", text: MESSAGES.format };
   return null;
-}
-
-const swapIn = { opacity: 0, y: 6, filter: `blur(${motionTokens.blur.subtle}px)` };
-const swapShown = { opacity: 1, y: 0, filter: "blur(0px)" };
-const swapOut = { opacity: 0, y: -6, filter: `blur(${motionTokens.blur.subtle}px)`, transition: { duration: motionTokens.duration.fast, ease: standard } };
-const fadeIn = { opacity: 0 };
-const fadeOut = { opacity: 0, transition: { duration: motionTokens.duration.instant } };
-
-/** A line that swaps in place: the old text lifts away and the new one rises out of a soft blur. */
-function Swap({ id, children, reduced, className, live }: { id: string; children: ReactNode; reduced: boolean; className?: string; live?: "polite" }) {
-  return <div className={className} aria-live={live}>
-    <AnimatePresence initial={false} mode="popLayout">
-      <motion.div key={id} initial={reduced ? fadeIn : swapIn} animate={swapShown} exit={reduced ? fadeOut : swapOut} transition={{ duration: reduced ? motionTokens.duration.instant : motionTokens.duration.standard, ease: enter }}>{children}</motion.div>
-    </AnimatePresence>
-  </div>;
 }
 
 /** One issue: masthead, recipient line, subject, and three stories with thumbnails. */
@@ -95,76 +71,49 @@ function IssueCard({ issue, name, to }: { issue: NewsletterIssue; name: string; 
   </>;
 }
 
-type Placement = { depth: number; upcoming: boolean };
-/** The front issue sits flat; each one behind steps up and shrinks a little so its top edge shows. */
-const stackVariants: Variants = {
-  placed: ({ depth }: Placement) => ({ opacity: 1, y: -depth * STEP, scale: 1 - depth * .045 }),
-  // The upcoming issue arrives from below, where the form is; older ones slide in from behind.
-  away: ({ upcoming }: Placement) => upcoming ? { opacity: 0, y: 56, scale: 1 } : { opacity: 0, y: -3 * STEP, scale: 1 - 3 * .045 },
-};
-/** Position rides the no-overshoot spring; opacity resolves fast so two issues never read through each other. */
-const settle = { ...motionTokens.spring.smooth, opacity: { duration: motionTokens.duration.instant, ease: standard } };
-/** Reduced motion: issues take their places at once and only fade. */
-const still = { duration: 0, opacity: { duration: motionTokens.duration.fast } };
-
 /**
- * A stack of recent issues. When someone subscribes, the upcoming issue, addressed to them, lands on the front
- * and the older ones step back; the oldest drops away.
+ * A stack of recent issues. When someone subscribes, the upcoming issue, addressed to them, lands on the front and the
+ * older ones step back; the oldest drops away. Fork (MOTION.md): each issue's place is a CSS transform that moves over
+ * 160ms; the new issue fades in and the oldest leaves at once.
  */
-function IssueStack({ publication, delivered, to, reduced, compact }: { publication: NewsletterPublication; delivered: boolean; to: string; reduced: boolean; compact?: boolean }) {
+function IssueStack({ publication, delivered, to, compact }: { publication: NewsletterPublication; delivered: boolean; to: string; compact?: boolean }) {
   const issues = (delivered ? [publication.upcoming, ...publication.recent] : publication.recent).slice(0, 3);
   return <div className={styles.stack} data-compact={compact ? "" : undefined}>
     {/* An unseen copy of the upcoming issue keeps the stack as tall as the tallest issue it will ever hold. */}
     <div className={`${styles.issue} ${styles.issueSizer}`} aria-hidden="true"><IssueCard issue={publication.upcoming} name={publication.name} to={to || " "} /></div>
-    <AnimatePresence initial={false}>
-      {issues.map((issue, depth) => {
-        const upcoming = issue === publication.upcoming;
-        const placement: Placement = { depth, upcoming };
-        return <motion.article
-          key={issue.number}
-          className={styles.issue}
-          data-depth={depth}
-          aria-hidden={depth > 0 ? true : undefined}
-          aria-label={depth === 0 ? `${publication.name}, issue ${issue.number}` : undefined}
-          custom={placement}
-          variants={stackVariants}
-          initial="away"
-          animate="placed"
-          exit="away"
-          transition={reduced ? still : settle}
-          style={{ zIndex: 3 - depth }}
-        >
-          <IssueCard issue={issue} name={publication.name} to={upcoming ? to : undefined} />
-        </motion.article>;
-      })}
-    </AnimatePresence>
+    {issues.map((issue, depth) => {
+      const upcoming = issue === publication.upcoming;
+      return <article
+        key={issue.number}
+        className={styles.issue}
+        data-depth={depth}
+        data-upcoming={upcoming ? "" : undefined}
+        aria-hidden={depth > 0 ? true : undefined}
+        aria-label={depth === 0 ? `${publication.name}, issue ${issue.number}` : undefined}
+        style={{ zIndex: 3 - depth }}
+      >
+        <IssueCard issue={issue} name={publication.name} to={upcoming ? to : undefined} />
+      </article>;
+    })}
   </div>;
 }
 
-/** Faces and a reader count that ticks up by one when you join. */
-function Readers({ readers, done, reduced }: { readers: { count: number; faces: string[] }; done: boolean; reduced: boolean }) {
+/** Faces and a reader count that goes up by one when you join. Fork (MOTION.md): plain text, no count-up or width spring. */
+function Readers({ readers, done }: { readers: { count: number; faces: string[] }; done: boolean }) {
   return <div className={styles.readers}>
     <span className={styles.faces} aria-hidden="true">
       {readers.faces.slice(0, 3).map(src => <Image key={src} src={src} alt="" width={56} height={56} sizes="28px" />)}
     </span>
     <span className={styles.readerLine}>
-      <span className={styles.count}><AnimatedCounter value={readers.count + (done ? 1 : 0)} /></span>
+      <span className={styles.count}>{new Intl.NumberFormat(undefined, { numberingSystem: "latn" }).format(readers.count + (done ? 1 : 0))}</span>
       {" "}readers
-      <AnimatePresence initial={false}>
-        {/* The phrase opens its own width on the no-overshoot spring, so the centred line glides instead of jumping sideways. */}
-        {done && <motion.span key="you" className={styles.you}
-          initial={reduced ? { opacity: 0 } : { opacity: 0, width: 0 }}
-          animate={reduced ? { opacity: 1 } : { opacity: 1, width: "auto" }}
-          exit={reduced ? { opacity: 0 } : { opacity: 0, width: 0 }}
-          transition={reduced ? { duration: motionTokens.duration.instant } : { width: motionTokens.spring.smooth, opacity: { duration: motionTokens.duration.standard, ease: enter, delay: .12 } }}>, including you</motion.span>}
-      </AnimatePresence>
+      {done && <span className={styles.you}>, including you</span>}
     </span>
   </div>;
 }
-
 /**
- * A newsletter signup framed by the newsletter itself: a stack of recent issues. Subscribing drops the next issue,
- * addressed to the new reader, onto the front of the stack and ticks the reader count up by one.
+ * A newsletter signup framed by the newsletter itself: a stack of recent issues. Subscribing puts the next issue,
+ * addressed to the new reader, on the front of the stack and adds one to the reader count.
  * Comes as an inline page section or a self-contained card.
  */
 export const NewsletterSignup = forwardRef<HTMLElement, NewsletterSignupProps>(function NewsletterSignup({
@@ -181,7 +130,6 @@ export const NewsletterSignup = forwardRef<HTMLElement, NewsletterSignupProps>(f
   className,
 }, ref) {
   const id = useId();
-  const reduced = !!useReducedMotion();
   const [email, setEmail] = useState("");
   const [problem, setProblem] = useState<Problem | null>(null);
   const [tried, setTried] = useState(false);
@@ -191,7 +139,6 @@ export const NewsletterSignup = forwardRef<HTMLElement, NewsletterSignupProps>(f
   const again = useRef<HTMLButtonElement>(null);
   const busy = useRef(false);
   const refocus = useRef(false);
-  const [pill, animatePill] = useAnimate<HTMLDivElement>();
   const copy = newsletterCopy[variant];
 
   useEffect(() => {
@@ -199,18 +146,14 @@ export const NewsletterSignup = forwardRef<HTMLElement, NewsletterSignupProps>(f
     if (phase === "done") again.current?.focus();
   }, [phase]);
 
-  function shake() {
-    if (reduced || !pill.current) return;
-    animatePill(pill.current, { x: [0, -6, 5, -3, 1, 0] }, { duration: .36, ease: "easeOut" });
-  }
-
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy.current || phase !== "idle") return;
     setTried(true);
     const found = validate(email);
     setProblem(found);
-    if (found) { shake(); input.current?.focus(); return; }
+    // Fork (MOTION.md): an error no longer shakes the field; the message and the red border show it.
+    if (found) { input.current?.focus(); return; }
     const value = email.trim();
     busy.current = true;
     setPhase("sending");
@@ -221,7 +164,6 @@ export const NewsletterSignup = forwardRef<HTMLElement, NewsletterSignupProps>(f
     } catch {
       setPhase("idle");
       setProblem({ kind: "failed", text: MESSAGES.failed });
-      shake();
     } finally {
       busy.current = false;
     }
@@ -243,7 +185,7 @@ export const NewsletterSignup = forwardRef<HTMLElement, NewsletterSignupProps>(f
     idle: <>{buttonLabel}<ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" /></>,
     retry: <>Try again<ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" /></>,
     sending: <><span className={styles.spinner} aria-hidden="true" />Subscribing</>,
-    done: <><span className={styles.check} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><motion.path d="M5 12.5l4.5 4.5L19 7.5" initial={reduced ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: reduced ? 0 : .34, ease: enter, delay: .12 }} /></svg></span>Subscribed</>,
+    done: <><span className={styles.check} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>Subscribed</>,
   };
 
   const doneText = "Check your inbox to confirm.";
@@ -251,7 +193,7 @@ export const NewsletterSignup = forwardRef<HTMLElement, NewsletterSignupProps>(f
   // Plain copies of the note and the confirmation, used only to reserve the line's height.
   const measures = [<>{privacyNote}{privacyLink && ` ${privacyLink.label}`}</>, `${doneText} Use a different email`, MESSAGES.empty, MESSAGES.format, MESSAGES.failed];
   const form = <form className={styles.form} onSubmit={submit} noValidate aria-label={title ?? copy.title}>
-    <motion.div ref={pill} className={styles.pill} data-invalid={problem ? "" : undefined} data-done={done ? "" : undefined}>
+    <div className={styles.pill} data-invalid={problem ? "" : undefined} data-done={done ? "" : undefined}>
       <label htmlFor={`${id}-email`} className={styles.srOnly}>Email address</label>
       <input
         ref={input}
@@ -272,36 +214,30 @@ export const NewsletterSignup = forwardRef<HTMLElement, NewsletterSignupProps>(f
         onBlur={() => { if (email.trim() && !tried && phase === "idle") { setTried(true); setProblem(validate(email)); } }}
         onChange={event => { setEmail(event.target.value); if (tried) setProblem(validate(event.target.value)); else if (problem) setProblem(null); }}
       />
-      <motion.button
+      <button
         type={done ? "button" : "submit"}
         className={styles.submit}
         data-state={labelKey}
         aria-busy={sending || undefined}
         aria-disabled={sending || done || undefined}
         tabIndex={done ? -1 : undefined}
-        whileTap={{ scale: reduced || sending || done ? 1 : .97 }}
-        transition={motionTokens.spring.snappy}
       >
         <span className={styles.labels}>
           {Object.keys(labels).map(key => <span key={key} className={styles.sizer} aria-hidden="true">{key === "done" ? <><span className={styles.check} />Subscribed</> : labels[key]}</span>)}
-          <AnimatePresence initial={false} mode="popLayout">
-            <motion.span key={labelKey} className={styles.label} initial={reduced ? fadeIn : swapIn} animate={swapShown} exit={reduced ? fadeOut : swapOut} transition={{ duration: reduced ? motionTokens.duration.instant : motionTokens.duration.standard, ease: enter }}>
-              {labels[labelKey]}
-            </motion.span>
-          </AnimatePresence>
+          <span className={styles.label}>{labels[labelKey]}</span>
         </span>
-      </motion.button>
-    </motion.div>
+      </button>
+    </div>
     <div className={styles.message}>
       {/* Every message the line can show sits here unseen, so the line is always as tall as the longest one and nothing below it moves. */}
       {measures.map((text, index) => <p key={index} className={`${styles.note} ${styles.sizer}`} aria-hidden="true">{text}</p>)}
-      <Swap id={problem ? `problem-${problem.text}` : done ? "done" : "note"} reduced={reduced} className={styles.messageLive} live="polite">
+      <div className={styles.messageLive} aria-live="polite">
         <p id={messageId} className={styles.note} data-tone={problem ? "error" : done ? "success" : undefined} role={problem ? "alert" : undefined}>
           {problem?.text ?? (done
             ? <>{doneText}<span className={styles.srOnly}> The link went to {sentTo}.</span> <button ref={again} type="button" className={styles.textButton} onClick={reset}>Use a different email</button></>
             : note)}
         </p>
-      </Swap>
+      </div>
     </div>
   </form>;
 
@@ -313,13 +249,13 @@ export const NewsletterSignup = forwardRef<HTMLElement, NewsletterSignupProps>(f
       <div className={styles.cardShell}>
       <div className={styles.card}>
         {publication && <div className={styles.tray}>
-          <IssueStack publication={publication} delivered={done} to={sentTo} reduced={reduced} compact />
+          <IssueStack publication={publication} delivered={done} to={sentTo} compact />
         </div>}
         <div className={styles.cardBody}>
           <h2 id={`${id}-title`} className={styles.cardTitle}>{title ?? copy.title}</h2>
           <p className={styles.description}>{description ?? copy.description}</p>
           {form}
-          {readers && <Readers readers={readers} done={done} reduced={reduced} />}
+          {readers && <Readers readers={readers} done={done} />}
         </div>
       </div>
       </div>
@@ -334,8 +270,8 @@ export const NewsletterSignup = forwardRef<HTMLElement, NewsletterSignupProps>(f
         {form}
       </div>
       {(publication || readers) && <div className={styles.aside}>
-        {publication && <IssueStack publication={publication} delivered={done} to={sentTo} reduced={reduced} />}
-        {readers && <Readers readers={readers} done={done} reduced={reduced} />}
+        {publication && <IssueStack publication={publication} delivered={done} to={sentTo} />}
+        {readers && <Readers readers={readers} done={done} />}
       </div>}
     </div>
   </section>;
