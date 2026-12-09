@@ -88,7 +88,7 @@
 }
 .editor:focus:not([data-empty]) [data-hint]::before { content: var(--hint); }
 
-/* Floating toolbar. One surface whose size springs between its two faces. */
+/* Floating toolbar. One surface that takes the size of its current face. */
 .toolbar {
   position: absolute;
   z-index: 40;
@@ -98,10 +98,11 @@
   border-radius: 16px;
   background: var(--surface-raised);
   box-shadow: var(--shadow-floating);
+  animation: popover-in var(--duration-fast) var(--ease-out);
 }
 .toolbar[data-below] { translate: -50% 0; }
-.face { position: absolute; top: 0; left: 0; width: max-content; }
-.face[inert] { pointer-events: none; }
+.face { width: max-content; }
+@keyframes popover-in { from { opacity: 0; scale: .98; } }
 
 .row,
 .linkRow { display: flex; align-items: center; gap: 2px; padding: 4px; }
@@ -123,9 +124,9 @@
   color: var(--text-secondary);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), transform var(--duration-instant) var(--ease-standard);
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-out);
 }
-.tool:active { transform: scale(.92); }
+.tool:active { transform: scale(.96); }
 .tool[aria-pressed="true"] { background: var(--accent-subtle); color: var(--accent-strong); }
 .tool:focus-visible { background: var(--surface-muted); color: var(--foreground); }
 @media (hover: hover) and (pointer: fine) { .tool:hover { background: var(--surface-muted); color: var(--foreground); } .tool[aria-pressed="true"]:hover { background: var(--accent-subtle); color: var(--accent-strong); } }
@@ -155,10 +156,10 @@
   background: var(--surface-muted);
   color: var(--text-muted);
   cursor: pointer;
-  transition: background-color var(--duration-standard) var(--ease-standard), color var(--duration-standard) var(--ease-standard), transform var(--duration-instant) var(--ease-standard);
+  transition: background-color var(--duration-standard) var(--ease-standard), color var(--duration-standard) var(--ease-standard), transform var(--duration-fast) var(--ease-out);
 }
 .apply[data-ready] { background: var(--accent); color: var(--accent-foreground); }
-.apply:active { transform: scale(.92); }
+.apply:active { transform: scale(.96); }
 
 /* Slash menu. */
 .slash {
@@ -174,11 +175,11 @@
   border-radius: 18px;
   background: var(--surface-raised);
   box-shadow: var(--shadow-floating);
+  animation: popover-in var(--duration-fast) var(--ease-out);
 }
 .slash[data-above] { translate: 0 -100%; }
 .slashBody { padding: 6px; }
 .slashList { position: relative; display: grid; margin: 0; padding: 0; list-style: none; }
-.slashHighlight { position: absolute; top: 0; right: 0; left: 0; border-radius: 12px; background: color-mix(in oklab, var(--foreground) 6.5%, transparent); pointer-events: none; }
 .slashOption {
   position: relative;
   display: flex;
@@ -193,9 +194,16 @@
   -webkit-tap-highlight-color: transparent;
   transition: color var(--duration-fast) var(--ease-standard);
 }
-.slashOption[aria-selected="true"] { color: var(--foreground); }
+.slashOption[aria-selected="true"] { background: color-mix(in oklab, var(--foreground) 6.5%, transparent); color: var(--foreground); }
 .slashIcon { display: grid; width: 20px; flex: none; place-items: center; }
 .slashLabel { min-width: 0; flex: 1; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .slashHint { flex: none; color: var(--text-muted); font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: var(--text-xs); }
 
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .toolbar, .slash { animation-name: popover-fade; }
+  .tool, .apply { transition: none; }
+  .tool:active, .apply:active { transform: none; }
+  @keyframes popover-fade { from { opacity: 0; } }
+}

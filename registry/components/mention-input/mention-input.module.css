@@ -7,7 +7,7 @@
 }
 .root[data-disabled] { opacity: .55; }
 
-/* The field's height springs to its text. The mirror and the textarea share every metric so tokens sit exactly under their characters. */
+/* The field's height follows its text. The mirror and the textarea share every metric so tokens sit exactly under their characters. */
 .field {
   position: relative;
   box-sizing: content-box;
@@ -86,12 +86,13 @@
   border-radius: 18px;
   background: var(--surface-raised);
   box-shadow: var(--shadow-floating);
+  animation: popover-in var(--duration-fast) var(--ease-out);
 }
+@keyframes popover-in { from { opacity: 0; scale: .98; } }
 .popover[data-above] { translate: 0 -100%; }
 .popoverBody { padding: 6px; }
 
 .list { position: relative; display: grid; margin: 0; padding: 0; list-style: none; }
-.highlight { position: absolute; top: 0; right: 0; left: 0; border-radius: 12px; background: color-mix(in oklab, var(--foreground) 6.5%, transparent); pointer-events: none; }
 
 .option {
   position: relative;
@@ -105,6 +106,7 @@
   font-size: var(--text-sm);
   -webkit-tap-highlight-color: transparent;
 }
+.option[aria-selected="true"] { background: color-mix(in oklab, var(--foreground) 6.5%, transparent); }
 
 .avatar {
   display: grid;
@@ -132,3 +134,9 @@
 .empty { margin: 0; padding: 10px 10px; color: var(--text-secondary); font-size: var(--text-sm); }
 
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .field { transition: none; }
+  .popover { animation-name: popover-fade; }
+  @keyframes popover-fade { from { opacity: 0; } }
+}

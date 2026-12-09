@@ -29,7 +29,7 @@
   box-shadow: 0 0 0 1px var(--border-subtle), 0 1px 2px oklch(0% 0 0 / .06), 0 2px 6px oklch(0% 0 0 / .04);
   pointer-events: none;
 }
-.thumb { top: var(--_pad); bottom: var(--_pad); left: 0; will-change: transform, width; }
+.thumb { top: var(--_pad); bottom: var(--_pad); left: 0; transition: translate var(--duration-standard) var(--ease-out), width var(--duration-standard) var(--ease-out); }
 .thumbStatic { inset: 0; }
 :global(:root[data-theme="dark"]) .thumb,
 :global(:root[data-theme="dark"]) .thumbStatic {
@@ -68,7 +68,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  transition: transform var(--duration-fast) var(--ease-standard);
+  transition: transform var(--duration-fast) var(--ease-out);
 }
 .option:not([data-selected]):active .content { transform: scale(.97); }
 
@@ -97,13 +97,15 @@
   color: var(--_accent);
 }
 
-/* Stacked swap: every candidate reserves the cell, the visible one crossfades on top. */
+/* Stacked swap: every candidate reserves the cell, the visible one sits on top. */
 .swap { position: relative; display: inline-grid; justify-items: center; overflow-y: clip; overflow-clip-margin: 2px; }
 .swapSizer { grid-area: 1 / 1; visibility: hidden; }
 .swapText { grid-area: 1 / 1; display: inline-block; }
 
 @media (prefers-reduced-motion: reduce) {
-  .content, .badge { transition: none; }
+  .thumb, .content, .badge { transition: none; }
+  .option:not([data-selected]):active .content { transform: none; }
+  .wasSlot { animation: none; }
 }
 
 /* ------------------------------------------------------------------------ Price */
@@ -122,7 +124,6 @@
 }
 .currency { margin-top: .12em; margin-right: .04em; color: var(--text-secondary); font-size: .55em; }
 .counter { display: inline-flex; }
-.counter > span { font: inherit !important; letter-spacing: inherit !important; }
 .aside {
   display: inline-flex;
   align-items: baseline;
@@ -132,8 +133,7 @@
   line-height: var(--leading-body);
   white-space: nowrap;
 }
-.wasSlot { display: inline-block; overflow-x: clip; }
+.wasSlot { display: inline-block; animation: fade-in var(--duration-standard) var(--ease-out); }
+@keyframes fade-in { from { opacity: 0; } }
 .was { display: inline-block; padding-right: 6px; color: var(--text-muted); font-variant-numeric: tabular-nums; text-decoration-thickness: 1px; }
-.period { position: relative; display: inline-block; overflow-x: clip; overflow-clip-margin: 2px; }
-.periodSizer { display: inline-block; visibility: hidden; }
-.periodText { position: absolute; top: 0; left: 0; display: inline-block; }
+.period { display: inline-block; }

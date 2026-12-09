@@ -2,10 +2,7 @@
 
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ClipboardEvent as ReactClipboardEvent, CSSProperties, FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
-import { AnimatePresence, animate, motion, useIsPresent, useMotionValue, useReducedMotion, useTransform } from "motion/react";
-import type { Transition, Variants } from "motion/react";
 import { ArrowLeft, Bold, Check, Code, Heading1, Heading2, Heading3, Italic, Link, List, ListOrdered, Minus, Pilcrow, Quote, SquareCode, Strikethrough, Unlink } from "lucide-react";
-import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./rich-text-editor.module.css";
 
 /* ------------------------------------------------------------------------------------------------
@@ -603,38 +600,9 @@ const SLASH_ITEMS: SlashItem[] = [
   { type: "hr", label: "Divider", hint: "---", keywords: "rule hr line separator", icon: <Minus {...icon} /> },
 ];
 
-const { spring, duration, ease, blur } = motionTokens;
-const enter = [...ease.enter] as [number, number, number, number];
-const standard = [...ease.standard] as [number, number, number, number];
-const physical = (visualDuration: number, bounce: number): Transition => {
-  const root = 2 * Math.PI / (visualDuration * 1.2);
-  return { type: "spring", stiffness: root * root, damping: 2 * (1 - bounce) * root, mass: 1 };
-};
-const MORPH = physical(spring.morph.visualDuration, .12), GLIDE = physical(.3, 0), GROW = physical(spring.smooth.visualDuration, 0);
-const TRAVEL = 18;
-
-const faceVariants: Variants = {
-  hidden: (direction: number) => ({ opacity: 0, x: direction * TRAVEL, filter: `blur(${blur.subtle}px)` }),
-  shown: { opacity: 1, x: 0, filter: "blur(0px)", transition: { x: MORPH, opacity: { duration: .2, ease: enter, delay: .03 }, filter: { duration: .2, ease: enter, delay: .03 } } },
-  gone: (direction: number) => ({ opacity: 0, x: direction * -TRAVEL, filter: `blur(${blur.subtle}px)`, transition: { x: MORPH, opacity: { duration: .12, ease: standard }, filter: { duration: .12, ease: standard } } }),
-};
-const fadeVariants: Variants = { hidden: { opacity: 0 }, shown: { opacity: 1, transition: { duration: .14 } }, gone: { opacity: 0, transition: { duration: .1 } } };
-
-/** A toolbar face reports its natural size while current, so the shared surface can spring to it. */
-function Face({ direction, reduced, onSize, children }: { direction: number; reduced: boolean; onSize: (width: number, height: number) => void; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const present = useIsPresent();
-  useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node || !present) return;
-    const report = () => onSize(node.offsetWidth, node.offsetHeight);
-    report();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(report);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [onSize, present]);
-  return <motion.div ref={ref} className={styles.face} custom={direction} variants={reduced ? fadeVariants : faceVariants} initial="hidden" animate="shown" exit="gone" inert={!present || undefined}>{children}</motion.div>;
+/** One face of the toolbar: the format row or the link field. */
+function Face({ children }: { children: ReactNode }) {
+  return <div className={styles.face}>{children}</div>;
 }
 
 function ToolButton({ label, pressed, shortcut, onPress, children }: { label: string; pressed: boolean; shortcut?: string; onPress: () => void; children: ReactNode }) {
@@ -643,13 +611,14 @@ function ToolButton({ label, pressed, shortcut, onPress, children }: { label: st
 
 /**
  * A light rich text editor on contentEditable. Markdown shortcuts as you type, a floating selection toolbar that morphs into a link field,
- * a slash menu for blocks, its own undo history, and HTML plus Markdown output. No dependencies beyond Motion and icons.
+ * a slash menu for blocks, its own undo history, and HTML plus Markdown output. No dependencies beyond icons.
+ * Fork (MOTION.md): the toolbar and the slash menu open with a short CSS fade and scale and close at once; the toolbar is placed
+ * at the selection and swaps faces at once (no size morph, glide or blurred slide); the active slash row has its own background.
  */
 export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorProps>(function RichTextEditor({
   value, defaultValue, defaultMarkdown, onChange, onHistoryChange, placeholder = "Start writing", blockHint = "Type / for blocks",
   readOnly = false, autoFocus = false, "aria-label": ariaLabel = "Editor", className, style,
 }, ref) {
-  const reduced = !!useReducedMotion();
   const uid = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
@@ -1355,90 +1324,37 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
     get element() { return editorRef.current; },
   }), [emit, load, record, redo, undo]);
 
-  /* Toolbar geometry: one surface whose size springs between faces and whose position glides with the selection. */
-  const tx = useMotionValue(0), ty = useMotionValue(0), tw = useMotionValue(0), th = useMotionValue(0);
-  const shown = useRef(false);
-  /* Until a face has reported its size the surface has nothing to show, so it stays hidden rather than flashing a 1px dot. */
-  const toolbarVisibility = useTransform(tw, width => width > 0 ? "visible" : "hidden");
-  const targetSize = useRef({ width: 0, height: 0 });
-  const onFaceSize = useCallback((width: number, height: number) => {
-    targetSize.current = { width, height };
-    if (!shown.current || reduced || tw.get() === 0) { tw.jump(width); th.jump(height); return; }
-    animate(tw, width, MORPH);
-    animate(th, height, MORPH);
-  }, [reduced, th, tw]);
+  /* Toolbar geometry: centered on the selection, kept inside the root, and placed again when its face changes size. */
+  const toolbarRef = useRef<HTMLDivElement>(null);
   const toolbarOpen = !!bar && !readOnly;
-  // A fresh toolbar is placed, not glided, and stays "fresh" until it has painted once, so a selection that settles in the same
-  // frame cannot send it sliding in from its last spot or from the root's corner. Motion resets a remounted element's bound
-  // values to what they held at render (Strict Mode does this on every open in development), so the placement is applied
-  // again once mounting is done. Its size is left alone on close so the exit keeps its shape instead of collapsing.
-  const placedFrame = useRef(0);
-  const placement = useRef<{ x: number; y: number } | null>(null);
-  const place = useCallback(() => {
-    const at = placement.current;
-    if (!at) return;
-    const { width, height } = targetSize.current;
-    if (tx.get() !== at.x) tx.jump(at.x);
-    if (ty.get() !== at.y) ty.jump(at.y);
-    if (width && tw.get() !== width) { tw.jump(width); th.jump(height); }
-  }, [th, tw, tx, ty]);
   useLayoutEffect(() => {
-    if (!bar) { shown.current = false; placement.current = null; cancelAnimationFrame(placedFrame.current); return; }
-    const root = rootRef.current;
-    const half = (targetSize.current.width || 280) / 2;
-    const x = root ? Math.max(half + 4, Math.min(bar.x, root.offsetWidth - half - 4)) : bar.x;
-    if (!shown.current || reduced) {
-      placement.current = { x, y: bar.y };
-      place();
-      cancelAnimationFrame(placedFrame.current);
-      placedFrame.current = requestAnimationFrame(() => { place(); shown.current = true; placement.current = null; });
-      return;
-    }
-    animate(tx, x, GLIDE);
-    animate(ty, bar.y, GLIDE);
-  }, [bar, place, reduced, tx, ty]);
-  useEffect(() => { if (bar) place(); }, [bar, place]);
-  useEffect(() => () => cancelAnimationFrame(placedFrame.current), []);
-  const direction = face === "link" ? 1 : -1;
+    const node = toolbarRef.current, root = rootRef.current;
+    if (!node || !bar) return;
+    const place = () => {
+      const half = node.offsetWidth / 2;
+      const x = root ? Math.max(half + 4, Math.min(bar.x, root.offsetWidth - half - 4)) : bar.x;
+      node.style.left = `${x}px`;
+      node.style.top = `${bar.y}px`;
+    };
+    place();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(place);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [bar, readOnly]);
 
-  /* Slash menu geometry: the highlight glides between rows and the panel springs to its rows. */
+  /* Slash menu: a short panel scrolls to keep the active row in view. */
   const listRef = useRef<HTMLUListElement>(null);
-  const hy = useMotionValue(0), hh = useMotionValue(0), panelHeight = useMotionValue<number | "auto">("auto");
-  const panelBody = useRef<HTMLDivElement>(null);
   const slashPanel = useRef<HTMLDivElement>(null);
   const slashMax = slash?.max ?? 320;
-  const panelSized = useRef(false);
-  const highlightPlaced = useRef(false);
   useLayoutEffect(() => {
     const row = listRef.current?.querySelector<HTMLElement>(`[data-index="${slashIndex}"]`);
-    if (!row) return;
-    if (reduced || !highlightPlaced.current || hh.get() === 0) { hy.jump(row.offsetTop); hh.jump(row.offsetHeight); highlightPlaced.current = true; return; }
-    animate(hy, row.offsetTop, GLIDE);
-    animate(hh, row.offsetHeight, GLIDE);
-    // A short panel scrolls to keep the active row in view.
     const panel = slashPanel.current;
-    if (panel) {
-      const top = row.offsetTop + 6, bottom = top + row.offsetHeight;
-      if (top - 6 < panel.scrollTop) panel.scrollTop = top - 6;
-      else if (bottom + 6 > panel.scrollTop + panel.clientHeight) panel.scrollTop = bottom + 6 - panel.clientHeight;
-    }
-  }, [hh, hy, reduced, slashIndex, slashResults, slashOpen]);
-  useLayoutEffect(() => {
-    // The highlight keeps its row while the menu fades out; the next open places it fresh.
-    if (!slashOpen) { panelSized.current = false; highlightPlaced.current = false; return; }
-    const body = panelBody.current;
-    if (!body) return;
-    const fit = () => {
-      const target = Math.min(body.offsetHeight, slashMax);
-      if (!panelSized.current || reduced) { panelHeight.jump(target); panelSized.current = true; return; }
-      animate(panelHeight, target, GROW);
-    };
-    fit();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(fit);
-    observer.observe(body);
-    return () => observer.disconnect();
-  }, [hh, panelHeight, reduced, slashMax, slashOpen]);
+    if (!row || !panel) return;
+    const top = row.offsetTop + 6, bottom = top + row.offsetHeight;
+    if (top - 6 < panel.scrollTop) panel.scrollTop = top - 6;
+    else if (bottom + 6 > panel.scrollTop + panel.clientHeight) panel.scrollTop = bottom + 6 - panel.clientHeight;
+  }, [slashIndex, slashResults, slashOpen]);
 
   const onToolbarKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (face !== "format") return;
@@ -1481,23 +1397,18 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
     />
     <span className={styles.srOnly} aria-live="polite">{announce}</span>
 
-    <AnimatePresence>
-      {toolbarOpen && <motion.div
+    {toolbarOpen && <div
         key="toolbar"
+        ref={toolbarRef}
         data-toolbar={uid}
         role="toolbar"
         aria-label="Formatting"
         className={styles.toolbar}
         data-below={bar.below || undefined}
-        style={{ left: tx, top: ty, width: tw, height: th, visibility: toolbarVisibility, transformOrigin: bar.below ? "50% 0" : "50% 100%" }}
-        initial={reduced ? { opacity: 0 } : { opacity: 0, scale: .94, y: bar.below ? -4 : 4 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={reduced ? { opacity: 0 } : { opacity: 0, scale: .96, transition: { duration: duration.exit * .8, ease: standard } }}
-        transition={reduced ? { duration: duration.fast } : { ...spring.snappy, opacity: { duration: duration.fast, ease: enter } }}
+        style={{ transformOrigin: bar.below ? "50% 0" : "50% 100%" }}
         onKeyDown={onToolbarKey}
       >
-        <AnimatePresence initial={false} custom={direction}>
-          {face === "format" ? <Face key="format" direction={direction} reduced={reduced} onSize={onFaceSize}>
+          {face === "format" ? <Face key="format">
             <div className={styles.row}>
               <ToolButton label="Bold" pressed={formats.bold} shortcut="⌘B" onPress={() => toggleMark("bold")}><Bold {...icon} /></ToolButton>
               <ToolButton label="Italic" pressed={formats.italic} shortcut="⌘I" onPress={() => toggleMark("italic")}><Italic {...icon} /></ToolButton>
@@ -1511,7 +1422,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
               <ToolButton label="Quote" pressed={formats.block === "blockquote"} onPress={() => run(() => applyBlock("blockquote"))}><Quote {...icon} /></ToolButton>
               </span>
             </div>
-          </Face> : <Face key="link" direction={direction} reduced={reduced} onSize={onFaceSize}>
+          </Face> : <Face key="link">
             <form className={styles.linkRow} onSubmit={event => { event.preventDefault(); applyLink(); }}>
               <button type="button" className={styles.tool} aria-label="Back to formatting" onClick={() => closeLink()}><ArrowLeft {...icon} /></button>
               <input
@@ -1530,26 +1441,18 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
               <button type="submit" className={styles.apply} aria-label="Apply link" data-ready={!!linkDraft.trim() || undefined}><Check size={16} strokeWidth={2} aria-hidden="true" /></button>
             </form>
           </Face>}
-        </AnimatePresence>
-      </motion.div>}
-    </AnimatePresence>
+      </div>}
 
-    <AnimatePresence>
-      {slashOpen && slash && <motion.div
+    {slashOpen && slash && <div
         key={`${slash.offset}-${slash.y}`}
         ref={slashPanel}
         className={styles.slash}
         data-above={slash.above || undefined}
-        style={{ left: slash.x, top: slash.y, height: panelHeight, maxHeight: slashMax, transformOrigin: slash.above ? "16px 100%" : "16px 0" }}
-        initial={reduced ? { opacity: 0 } : { opacity: 0, scale: .96, y: slash.above ? 4 : -4 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={reduced ? { opacity: 0 } : { opacity: 0, scale: .97, transition: { duration: duration.exit * .8, ease: standard } }}
-        transition={reduced ? { duration: duration.fast } : { ...spring.snappy, opacity: { duration: duration.fast, ease: enter } }}
+        style={{ left: slash.x, top: slash.y, maxHeight: slashMax, transformOrigin: slash.above ? "16px 100%" : "16px 0" }}
         onMouseDown={event => event.preventDefault()}
       >
-        <div ref={panelBody} className={styles.slashBody}>
+        <div className={styles.slashBody}>
           <ul ref={listRef} id={`${uid}-slash`} role="listbox" aria-label="Blocks" className={styles.slashList}>
-            <motion.li aria-hidden="true" className={styles.slashHighlight} style={{ y: hy, height: hh }} />
             {slashResults.map((item, index) => <li key={item.type} id={optionId(index)} role="option" aria-selected={index === slashIndex} data-index={index} className={styles.slashOption}
               onPointerMove={() => { if (index !== slashIndex) setSlashActive(index); }} onClick={() => chooseSlash(item)}>
               <span className={styles.slashIcon}>{item.icon}</span>
@@ -1558,8 +1461,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
             </li>)}
           </ul>
         </div>
-      </motion.div>}
-    </AnimatePresence>
+      </div>}
   </div>;
 });
 

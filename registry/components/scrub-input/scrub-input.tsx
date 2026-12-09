@@ -3,7 +3,7 @@
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef, useState, useSyncExternalStore } from "react";
 import type { FocusEvent, InputHTMLAttributes, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
+import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import type { Transition } from "motion/react";
 import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./scrub-input.module.css";
@@ -22,6 +22,9 @@ export interface ScrubInputChangeDetails {
  * `12*2` or `(100-24)/2`, and a unit from `units` such as `50%`. Shift scrubs and steps ten times coarser, Alt ten times finer. At `min` and
  * `max` the field strains past the limit with rubber band resistance and springs back on release. Arrow keys step, Enter commits, Escape
  * restores the last value, and a double click on the label restores `resetValue`.
+ * Fork (MOTION.md): only the scrub moves (the strain and its spring back on release, which keeps the drag's motion); key steps
+ * at a limit and invalid entries answer with the border color instead of a kick; the track fill jumps to typed or stepped
+ * values; the unit swaps at once; the multiplier tags and the locked cursor fade in with CSS.
  */
 export interface ScrubInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "defaultValue" | "onChange" | "type" | "size" | "min" | "max" | "step" | "prefix"> {
   /** Text or a 16px icon. Icon labels need `aria-label` so the field keeps an accessible name. */
@@ -62,14 +65,14 @@ export interface ScrubInputProps extends Omit<InputHTMLAttributes<HTMLInputEleme
   className?: string;
 }
 
-const { spring, duration, ease } = motionTokens;
+const { spring } = motionTokens;
 /** Movement before a press on the label becomes a scrub, and the most pixels the field strains past a limit. */
 const SLOP = 3, STRAIN = 12, OVERSHOOT_CAP = 90;
 const physical = (visualDuration: number, bounce: number): Transition => {
   const root = 2 * Math.PI / (visualDuration * 1.2);
   return { type: "spring", stiffness: root * root, damping: 2 * (1 - bounce) * root, mass: 1, restDelta: .01, restSpeed: .5 };
 };
-const settle = physical(.34, 0), shake = physical(.3, 0);
+const settle = physical(spring.smooth.visualDuration, 0);
 
 const decimalsOf = (value: number) => {
   const text = String(value);
@@ -182,12 +185,8 @@ export const ScrubInput = forwardRef<HTMLInputElement, ScrubInputProps>(function
     return () => observer.disconnect();
   }, [shellWidth]);
 
-  // The fill follows a drag 1:1 and glides to typed or stepped values.
-  useEffect(() => {
-    if (reduced || drag.current?.moved) { fill.jump(fraction); return; }
-    const controls = animate(fill, fraction, spring.smooth);
-    return () => controls.stop();
-  }, [fill, fraction, reduced]);
+  // The fill follows a drag 1:1 and jumps to typed or stepped values.
+  useEffect(() => { fill.jump(fraction); }, [fill, fraction]);
 
   const emit = useCallback((next: number, source: ScrubInputSource, commit: boolean, nextUnit = latest.current.unit) => {
     const changed = next !== latest.current.current;
@@ -205,17 +204,10 @@ export const ScrubInput = forwardRef<HTMLInputElement, ScrubInputProps>(function
     return Math.min(max, Math.max(min, rounded));
   };
 
-  /** A velocity kick on the strain: the field leans toward the push and springs home. */
-  function bump(direction: number, kind: Transition = settle) {
-    if (reduced) return;
-    animate(strain, 0, { ...kind, velocity: direction * 260 } as Transition);
-  }
-
   function flagInvalid() {
     setInvalid(true);
     window.clearTimeout(invalidTimer.current);
     invalidTimer.current = window.setTimeout(() => setInvalid(false), 900);
-    bump(-1, shake);
   }
 
   function commitDraft(text: string | null = draft) {
@@ -231,7 +223,6 @@ export const ScrubInput = forwardRef<HTMLInputElement, ScrubInputProps>(function
       onUnitChange?.(nextUnit);
     }
     const next = constrain(parsed.value);
-    if (!canWrap && (parsed.value > max || parsed.value < min)) bump(parsed.value > max ? 1 : -1);
     emit(next, "type", true, nextUnit);
     return true;
   }
@@ -239,7 +230,7 @@ export const ScrubInput = forwardRef<HTMLInputElement, ScrubInputProps>(function
   function stepBy(direction: 1 | -1, event: { shiftKey: boolean; altKey: boolean }) {
     const amount = event.shiftKey ? coarse : event.altKey ? fine : step;
     const base = latest.current.current;
-    if (!canWrap && ((direction > 0 && base >= max) || (direction < 0 && base <= min))) { bump(direction); return; }
+    if (!canWrap && ((direction > 0 && base >= max) || (direction < 0 && base <= min))) return;
     // Coarse steps land on the coarse grid, so 13 with Shift goes to 20, not 23.
     const snapped = event.shiftKey ? (direction > 0 ? Math.floor(base / amount + 1e-9) + 1 : Math.ceil(base / amount - 1e-9) - 1) * amount : base + direction * amount;
     emit(constrain(snapped), "key", true);
@@ -432,35 +423,17 @@ export const ScrubInput = forwardRef<HTMLInputElement, ScrubInputProps>(function
       />
       {unit && (unitList.length > 1
         ? <button type="button" className={styles.unit} data-cycle="" disabled={disabled} onClick={cycleUnit} aria-label={`Unit: ${unit}. Change unit`}>
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span key={unit} className={styles.unitText}
-                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6, filter: "blur(2px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6, filter: "blur(2px)", transition: { duration: duration.instant } }}
-                transition={reduced ? { duration: duration.instant } : spring.snappy}>{unit}</motion.span>
-            </AnimatePresence>
+            <span className={styles.unitText}>{unit}</span>
           </button>
         : <span className={styles.unit} aria-hidden="true">{unit}</span>)}
     </motion.div>
-    <AnimatePresence>
-      {multiplier && !scrubbing?.locked && <motion.span key="tag" className={styles.tag} aria-hidden="true"
-        initial={reduced ? { opacity: 0 } : { opacity: 0, y: 4, scale: .96 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, transition: { duration: duration.instant } }} transition={reduced ? { duration: duration.instant } : spring.snappy}>
-        {multiplier}
-      </motion.span>}
-    </AnimatePresence>
+    {multiplier && !scrubbing?.locked && <span className={styles.tag} aria-hidden="true">{multiplier}</span>}
     {hydrated && scrubbing?.locked && createPortal(
-      <motion.div className={styles.cursor} style={{ x: cursorX, y: cursorY }} aria-hidden="true"
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: duration.instant, ease: [...ease.standard] }}>
+      <motion.div className={styles.cursor} style={{ x: cursorX, y: cursorY }} aria-hidden="true">
         <svg width="26" height="16" viewBox="0 0 26 16" className={styles.cursorGlyph}>
           <path d="M1.5 8 L7.5 2.5 V6 H18.5 V2.5 L24.5 8 L18.5 13.5 V10 H7.5 V13.5 Z" />
         </svg>
-        <AnimatePresence>
-          {multiplier && <motion.span key="multiplier" className={styles.multiplier}
-            initial={reduced ? { opacity: 0 } : { opacity: 0, scale: .9, y: -2 }} animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, transition: { duration: duration.instant } }} transition={reduced ? { duration: duration.instant } : spring.snappy}>
-            {multiplier}
-          </motion.span>}
-        </AnimatePresence>
+        {multiplier && <span className={styles.multiplier}>{multiplier}</span>}
       </motion.div>, document.body)}
   </div>;
 });

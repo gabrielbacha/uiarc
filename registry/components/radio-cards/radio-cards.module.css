@@ -12,17 +12,6 @@
 .root[data-layout="grid"] { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--min-column, 180px)), 1fr)); }
 .root[data-layout="list"] { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 
-/* The one moving part: a ring that springs from card to card. It sits over the card border so the card itself never changes size. */
-.ring {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  left: 0;
-  border: 1.5px solid var(--control-on);
-  border-radius: 20px;
-  pointer-events: none;
-}
-
 .card {
   position: relative;
   display: grid;
@@ -42,6 +31,16 @@
 .root[data-layout="grid"] .card { grid-template-areas: "body indicator" "meta meta"; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto; }
 .root[data-layout="list"] .card { grid-template-areas: "indicator body meta"; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; padding: 13px 16px 13px 14px; }
 .card[data-checked] { background: color-mix(in oklab, var(--control-on) 4%, var(--surface)); }
+/* The selection ring sits over the card border, so the card itself never changes size. */
+.card[data-checked]::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: -1px;
+  border: 1.5px solid var(--control-on);
+  border-radius: 20px;
+  pointer-events: none;
+}
 .card[aria-disabled="true"] { background: var(--surface-muted); cursor: not-allowed; }
 .card[aria-disabled="true"] :is(.label, .meta) { color: var(--text-muted); }
 
@@ -58,7 +57,8 @@
 }
 .root[data-layout="grid"] .indicator { margin-top: 1px; }
 .card[data-checked] .indicator { border-color: var(--control-on); background: var(--control-on); }
-.indicatorDot { width: 6px; height: 6px; border-radius: 50%; background: var(--control-glyph); }
+.indicatorDot { width: 6px; height: 6px; border-radius: 50%; background: var(--control-glyph); scale: 0; transition: scale var(--duration-fast) var(--ease-out); }
+.card[data-checked] .indicatorDot { scale: 1; }
 .card[aria-disabled="true"] .indicator { border-color: var(--border); }
 
 .body { display: grid; min-width: 0; gap: 2px; grid-area: body; }
@@ -80,5 +80,5 @@
 .card:focus-visible:not([data-checked]) { border-color: var(--border-strong); background: var(--surface-muted); }
 
 @media (prefers-reduced-motion: reduce) {
-  .card, .indicator { transition: none; }
+  .card, .indicator, .indicatorDot { transition: none; }
 }

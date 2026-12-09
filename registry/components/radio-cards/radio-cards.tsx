@@ -1,10 +1,7 @@
 "use client";
 
-import { forwardRef, useCallback, useId, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { forwardRef, useId, useImperativeHandle, useRef, useState } from "react";
 import type { CSSProperties, HTMLAttributes, KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
-import { animate, motion, useMotionValue, useReducedMotion } from "motion/react";
-import type { Transition } from "motion/react";
-import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./radio-cards.module.css";
 
 export interface RadioCardOption {
@@ -22,9 +19,10 @@ export interface RadioCardOption {
 }
 
 /**
- * Selectable option cards for choices that need more than a label: plans, shipping speeds, regions. One selection ring
- * glides from card to card on a spring, so the eye follows the change. Behaves as a native radio group: one tab stop,
- * arrow keys move and select, and a hidden input carries the value in forms.
+ * Selectable option cards for choices that need more than a label: plans, shipping speeds, regions. The selected card
+ * carries a ring. Behaves as a native radio group: one tab stop, arrow keys move and select, and a hidden input carries
+ * the value in forms.
+ * Fork (MOTION.md): the ring is drawn on the selected card (no ring gliding between cards); the dot scales in with CSS.
  */
 export interface RadioCardsProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange" | "defaultValue"> {
   options: RadioCardOption[];
@@ -41,24 +39,9 @@ export interface RadioCardsProps extends Omit<HTMLAttributes<HTMLDivElement>, "o
   disabled?: boolean;
 }
 
-type Bezier = [number, number, number, number];
-const standard = [...motionTokens.ease.standard] as Bezier;
-const physical = (visualDuration: number, bounce: number): Transition => {
-  const root = 2 * Math.PI / (visualDuration * 1.2);
-  return { type: "spring", stiffness: root * root, damping: 2 * (1 - bounce) * root, mass: 1 };
-};
-const GLIDE = physical(.42, 0);
-
-const subscribe = () => () => {};
-function useReducedFlag() {
-  const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
-  return !!useReducedMotion() && hydrated;
-}
-
 export const RadioCards = forwardRef<HTMLDivElement, RadioCardsProps>(function RadioCards({
   options, value, defaultValue = null, onValueChange, layout = "grid", minColumnWidth = 180, name, required, disabled = false, className, style, ...rest
 }, forwardedRef) {
-  const reduced = useReducedFlag();
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const rootRef = useRef<HTMLDivElement>(null);
   useImperativeHandle(forwardedRef, () => rootRef.current as HTMLDivElement);
@@ -73,34 +56,6 @@ export const RadioCards = forwardRef<HTMLDivElement, RadioCardsProps>(function R
     if (value === undefined) setInternal(next);
     onValueChange?.(next);
   };
-
-  /* The ring: one element that springs to the selected card's box. At rest it follows layout changes exactly. */
-  const x = useMotionValue(0), y = useMotionValue(0), w = useMotionValue(0), h = useMotionValue(0), o = useMotionValue(0);
-  const placed = useRef(false);
-  const place = useCallback((spring: boolean) => {
-    const node = selectedIndex < 0 ? null : rootRef.current?.querySelector<HTMLElement>(`[data-card="${selectedIndex}"]`);
-    if (!node) { o.set(0); placed.current = false; return; }
-    const box: [number, number, number, number] = [node.offsetLeft, node.offsetTop, node.offsetWidth, node.offsetHeight];
-    if (!spring || !placed.current || reduced) {
-      x.jump(box[0]); y.jump(box[1]); w.jump(box[2]); h.jump(box[3]);
-      if (!placed.current && !reduced && spring) { o.jump(0); animate(o, 1, { duration: motionTokens.duration.fast, ease: standard }); } else o.jump(1);
-      placed.current = true;
-      return;
-    }
-    animate(x, box[0], GLIDE); animate(y, box[1], GLIDE); animate(w, box[2], GLIDE); animate(h, box[3], GLIDE);
-    o.set(1);
-  }, [h, o, reduced, selectedIndex, w, x, y]);
-
-  const placeRef = useRef(place);
-  useLayoutEffect(() => { placeRef.current = place; place(true); }, [place]);
-  // A resize only snaps the ring to the new layout; it never replays the glide.
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    if (!root || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => placeRef.current(false));
-    observer.observe(root);
-    return () => observer.disconnect();
-  }, []);
 
   const cards = () => Array.from(rootRef.current?.querySelectorAll<HTMLElement>("[data-card]") ?? []);
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>, index: number) => {
@@ -125,7 +80,6 @@ export const RadioCards = forwardRef<HTMLDivElement, RadioCardsProps>(function R
   return <div ref={rootRef} role="radiogroup" aria-disabled={disabled || undefined} aria-required={required || undefined}
     className={[styles.root, className].filter(Boolean).join(" ")} data-layout={layout}
     style={{ "--min-column": `${minColumnWidth}px`, ...style } as CSSProperties} {...rest}>
-    <motion.span className={styles.ring} style={{ x, y, width: w, height: h, opacity: o }} aria-hidden="true" />
     {options.map((option, index) => {
       const checked = index === selectedIndex, off = !usable(option);
       const labelId = `${uid}-${index}-label`, descriptionId = `${uid}-${index}-description`;
@@ -134,7 +88,7 @@ export const RadioCards = forwardRef<HTMLDivElement, RadioCardsProps>(function R
         aria-labelledby={labelId} aria-describedby={description ? descriptionId : undefined} tabIndex={index === tabStop ? 0 : -1}
         data-checked={checked || undefined} onClick={() => { if (!off) select(option.value); }} onKeyDown={event => onKeyDown(event, index)}>
         <span className={styles.indicator} aria-hidden="true">
-          <motion.span className={styles.indicatorDot} initial={false} animate={{ scale: checked ? 1 : 0 }} transition={reduced ? { duration: 0 } : motionTokens.spring.snappy} />
+          <span className={styles.indicatorDot} />
         </span>
         <span className={styles.body}>
           <span id={labelId} className={styles.label}>

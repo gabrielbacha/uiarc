@@ -18,15 +18,17 @@
 .thumbs { position: absolute; inset: 0 calc(var(--slider-thumb) / 2); container-type: inline-size; pointer-events: none; }
 /* Each layer is as wide as the track and slides by a percentage of itself; it only ever overflows to the left, which never scrolls. */
 .thumbLayer { position: absolute; inset: 0; }
-/* Centering uses the translate property, so Motion's scale on transform composes with it instead of replacing it. */
-.thumb { position: absolute; top: 50%; right: 0; box-sizing: border-box; width: var(--slider-thumb); height: var(--slider-thumb); translate: 50% -50%; border: 0; border-radius: var(--radius-pill); background: var(--control-thumb); box-shadow: var(--control-thumb-shadow); pointer-events: auto; cursor: grab; transition: box-shadow var(--duration-fast) var(--ease-standard); }
+/* Centering uses the translate property, so the lift's scale composes with it instead of replacing it. */
+.thumb { position: absolute; top: 50%; right: 0; box-sizing: border-box; width: var(--slider-thumb); height: var(--slider-thumb); translate: 50% -50%; border: 0; border-radius: var(--radius-pill); background: var(--control-thumb); box-shadow: var(--control-thumb-shadow); pointer-events: auto; cursor: grab; transition: box-shadow var(--duration-fast) var(--ease-standard), scale var(--duration-fast) var(--ease-out); }
+.thumb[data-active] { scale: 1.16; }
 .thumb::after { content: ""; position: absolute; inset: -11px; border-radius: inherit; }
 .root[data-dragging], .root[data-dragging] .control, .root[data-dragging] .thumb { cursor: grabbing; }
 /* The bubble centers on the thumb until it would pass the component's edge, then holds there. --at is the thumb position in percent of
    the track, written each frame, and cqw measures the track, so the clamp needs no JavaScript measuring. It floats higher on touch so a fingertip never hides it. */
 .bubbleAnchor { --edge: calc(var(--slider-thumb) / 2); --x: calc(var(--at, 0) * 1cqw); position: absolute; right: 0; bottom: calc(50% + var(--slider-thumb) / 2 + 8px); display: flex; translate: clamp(calc(100% - var(--edge) - var(--x)), 50%, calc(100cqw + var(--edge) - var(--x))) 0; pointer-events: none; }
 @media (pointer: coarse) { .bubbleAnchor { bottom: calc(50% + var(--slider-thumb) / 2 + 18px); } }
-.bubble { display: inline-flex; min-height: 1.75rem; align-items: center; padding: 0 var(--space-3); border: 1px solid color-mix(in oklab, var(--background) 14%, var(--foreground)); border-radius: var(--radius-pill); background: var(--foreground); color: var(--background); box-shadow: var(--shadow-raised); font-size: var(--text-sm); font-weight: 500; white-space: nowrap; transform-origin: 50% 100%; }
+.bubble { display: inline-flex; min-height: 1.75rem; align-items: center; padding: 0 var(--space-3); border: 1px solid color-mix(in oklab, var(--background) 14%, var(--foreground)); border-radius: var(--radius-pill); background: var(--foreground); color: var(--background); box-shadow: var(--shadow-raised); font-size: var(--text-sm); font-weight: 500; white-space: nowrap; transform-origin: 50% 100%; animation: bubble-in var(--duration-fast) var(--ease-out); }
+@keyframes bubble-in { from { opacity: 0; transform: scale(.98); } }
 /* Mark labels sit on their ticks; one at a limit keeps its outer edge inside the component. */
 .marks { position: relative; grid-area: 2 / 2; height: 1.25rem; margin: calc(var(--space-1) * -1) calc(var(--slider-thumb) / 2) 0; color: var(--text-muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 .markLabel { position: absolute; top: 0; translate: -50% 0; white-space: nowrap; cursor: pointer; transition: color var(--duration-fast) var(--ease-standard); }
@@ -36,10 +38,6 @@
 @media (hover: hover) and (pointer: fine) { .markLabel:hover { color: var(--foreground); } }
 .root[data-disabled] { opacity: .5; }
 .root[data-disabled] .control, .root[data-disabled] .thumb, .root[data-disabled] .markLabel { cursor: not-allowed; }
-/* Rolling digits: each is a wheel whose window reaches a little past the line box and feathers out, so a turning digit fades at the edge. */
 .number { display: inline-flex; align-items: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.column { --feather: .2em; position: relative; display: inline-block; overflow-x: visible; overflow-y: clip; margin-block: calc(var(--feather) * -1); padding-block: var(--feather); mask-image: linear-gradient(to bottom, transparent, #000 calc(var(--feather) * 1.5), #000 calc(100% - var(--feather) * 1.5), transparent); }
-.sizer { visibility: hidden; }
-.glyph { position: absolute; inset: var(--feather) 0; text-align: center; }
-.symbol { display: inline-block; overflow-x: clip; white-space: pre; }
-@media (prefers-reduced-motion: reduce) { .thumb, .markLabel { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .thumb, .markLabel { transition: none; } .bubble { animation-name: bubble-fade; } }
+@keyframes bubble-fade { from { opacity: 0; } }

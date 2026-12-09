@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
-import { LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { motionTokens } from "@/lib/motion-tokens";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import styles from "./segmented-control.module.css";
 
 export interface Segment { value: string; label: string; /** Optional content after the label, such as a badge. */ accessory?: ReactNode; }
@@ -16,10 +14,35 @@ export interface SegmentedControlProps {
   className?: string;
 }
 
+/**
+ * Fork (MOTION.md): one selection indicator per control, moved with a 160ms CSS transition of translate and width to the
+ * measured selected option (the tabs pattern; no shared layout animation).
+ */
 export default function SegmentedControl({ options, value, onValueChange, label, onOptionIntent, className }: SegmentedControlProps) {
   const id = useId();
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotionQuery();
   const track = useRef<HTMLDivElement>(null);
+  const indicator = useRef<HTMLSpanElement>(null);
+
+  // The indicator follows the selected option; only moves after the first placement animate.
+  useLayoutEffect(() => {
+    const node = track.current;
+    const mark = indicator.current;
+    if (!node || !mark) return;
+    const place = () => {
+      const button = node.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (!button) { mark.style.opacity = "0"; return; }
+      mark.style.opacity = "";
+      mark.style.setProperty("--seg-x", `${button.offsetLeft}px`);
+      mark.style.setProperty("--seg-w", `${button.offsetWidth}px`);
+    };
+    place();
+    const ready = requestAnimationFrame(() => { mark.dataset.ready = ""; });
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    observer?.observe(node);
+    node.querySelectorAll("button").forEach(button => observer?.observe(button));
+    return () => { cancelAnimationFrame(ready); observer?.disconnect(); };
+  }, [value, options]);
 
   // When the options are wider than the container, the track scrolls inside itself. Edges fade only on the side with more to see.
   useLayoutEffect(() => {
@@ -63,11 +86,24 @@ export default function SegmentedControl({ options, value, onValueChange, label,
   };
 
   return <div className={`${styles.root} ${className ?? ""}`} role="group" aria-label={label}>
-    <LayoutGroup id={id}><motion.div ref={track} layoutScroll className={styles.track}>
+    <div ref={track} className={styles.track}>
+      <span ref={indicator} className={styles.selection} aria-hidden="true" />
       {options.map((option, index) => <button key={option.value} id={`${id}-${option.value}`} className={styles.button} type="button" data-value={option.value} aria-pressed={value === option.value} tabIndex={index === selectedIndex ? 0 : -1} onClick={() => onValueChange(option.value)} onKeyDown={onKeyDown} onPointerEnter={onOptionIntent ? () => onOptionIntent(option.value) : undefined} onFocus={onOptionIntent ? () => onOptionIntent(option.value) : undefined}>
-        {value === option.value && <motion.span className={styles.selection} layoutId="selection" layoutDependency={value} transition={reduced ? { duration: 0 } : motionTokens.spring.morph} aria-hidden="true" />}
         <span className={styles.label}>{option.label}{option.accessory}</span>
       </button>)}
-    </motion.div></LayoutGroup>
+    </div>
   </div>;
+}
+
+/** Whether the user asked for reduced motion; used only to pick instant scrolling for the track. */
+function useReducedMotionQuery() {
+  const [reduced, setReduced] = useState(false);
+  useLayoutEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduced(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return reduced;
 }

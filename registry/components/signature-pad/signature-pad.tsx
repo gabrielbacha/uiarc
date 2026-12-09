@@ -1,11 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
-import { AnimatePresence, animate, motion, useReducedMotion } from "motion/react";
-import type { Transition } from "motion/react";
 import { Check, Download, Eraser, Play, Redo2, Square, Undo2, X } from "lucide-react";
-import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./signature-pad.module.css";
 
 /** A sampled point: position in pad units, pen pressure between 0 and 1 (or -1 when the device has none), and ms since the stroke began. */
@@ -252,21 +249,17 @@ export interface SignaturePadProps {
 interface History { past: InkStroke[][]; present: InkStroke[]; future: InkStroke[][]; fresh: string | null }
 type Saved = null | "png" | "svg" | "failed";
 
-const { spring, duration, ease, blur } = motionTokens;
-const subscribe = () => () => {};
-function useReducedFlag() {
-  const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
-  return !!useReducedMotion() && hydrated;
-}
-
+/**
+ * Fork (MOTION.md): Clear empties the pad at once (no squeegee sweep or clip wipe); undo, redo and the hint change at once or
+ * with a short CSS fade; the color and width choices mark the selected option with its own background (no gliding highlight);
+ * the play/stop icon and the export labels swap at once. Drawing and replay are unchanged.
+ */
 export function SignaturePad({ signer, hint = "Sign here", defaultColor = "black", defaultWidth = "medium", onChange, fileName = "signature", label = "Signature pad", className }: SignaturePadProps) {
   const uid = useId().replace(/[^a-zA-Z0-9-]/g, "");
-  const reduced = useReducedFlag();
   const [history, setHistory] = useState<History>({ past: [], present: [], future: [], fresh: null });
   const [color, setColor] = useState<InkColor>(defaultColor);
   const [width, setWidth] = useState<InkWidth>(defaultWidth);
   const [drawing, setDrawing] = useState(false);
-  const [wiping, setWiping] = useState(false);
   const [replay, setReplay] = useState<{ at: number; offsets: number[] } | null>(null);
   const [saved, setSaved] = useState<Saved>(null);
   const [status, setStatus] = useState("");
@@ -277,7 +270,6 @@ export function SignaturePad({ signer, hint = "Sign here", defaultColor = "black
   const live = useRef<{ id: number; stroke: InkStroke; stamp: number } | null>(null);
   const replayFrame = useRef(0);
   const savedTimer = useRef(0);
-  const wipeAnimation = useRef<{ stop: () => void; complete: () => void } | null>(null);
   const counter = useRef(0);
   const onChangeRef = useRef(onChange);
   useEffect(() => { onChangeRef.current = onChange; });
@@ -294,8 +286,6 @@ export function SignaturePad({ signer, hint = "Sign here", defaultColor = "black
   }, []);
 
   const stopReplay = useCallback(() => { cancelAnimationFrame(replayFrame.current); setReplay(null); }, []);
-  /** A wipe in flight completes at once, so whatever comes next starts from a clear pad. */
-  const settleWipe = useCallback(() => { wipeAnimation.current?.complete(); }, []);
 
   function toPad(event: { clientX: number; clientY: number }) {
     const box = padRef.current!.getBoundingClientRect();
@@ -305,7 +295,6 @@ export function SignaturePad({ signer, hint = "Sign here", defaultColor = "black
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (live.current || (event.pointerType === "mouse" && event.button !== 0)) return;
     event.preventDefault();
-    settleWipe();
     if (replaying) stopReplay();
     padRef.current?.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -346,39 +335,27 @@ export function SignaturePad({ signer, hint = "Sign here", defaultColor = "black
 
   function undo() {
     if (!history.past.length || live.current) return;
-    settleWipe(); stopReplay();
+    stopReplay();
     setHistory(current => current.past.length ? { past: current.past.slice(0, -1), present: current.past[current.past.length - 1]!, future: [current.present, ...current.future], fresh: null } : current);
     setStatus("Undone");
   }
   function redo() {
     if (!history.future.length || live.current) return;
-    settleWipe(); stopReplay();
+    stopReplay();
     setHistory(current => current.future.length ? { past: [...current.past, current.present], present: current.future[0]!, future: current.future.slice(1), fresh: null } : current);
     setStatus("Redone");
   }
 
   function clear() {
-    if (empty || wiping || live.current) return;
+    if (empty || live.current) return;
     stopReplay();
-    const node = inkRef.current;
-    const finish = () => {
-      wipeAnimation.current = null;
-      commit([]); setWiping(false); setStatus("Signature cleared. Undo brings it back.");
-      // Lift the clip only once the wiped strokes have left, so they never flash back for a frame.
-      if (node) requestAnimationFrame(() => requestAnimationFrame(() => { node.style.clipPath = ""; }));
-    };
-    if (!node || reduced) { finish(); return; }
-    setWiping(true);
-    // The ink is cut away behind a squeegee edge that sweeps across the pad; the edge itself is drawn by the sweep element.
-    const controls = animate(node, { clipPath: ["inset(0% 0% 0% 0%)", "inset(0% 0% 0% 100%)"] }, { duration: .56, ease: [...ease.inOut] });
-    wipeAnimation.current = { stop: () => controls.stop(), complete: () => { controls.complete(); } };
-    controls.then(finish);
+    commit([]);
+    setStatus("Signature cleared. Undo brings it back.");
   }
 
   function toggleReplay() {
     if (replaying) { stopReplay(); setStatus("Replay stopped"); return; }
     if (empty || live.current) return;
-    settleWipe();
     // Build a timeline: each stroke keeps its own rhythm, and pauses between strokes are capped so the replay never stalls.
     const offsets: number[] = [];
     let cursor = 0;
@@ -442,9 +419,7 @@ export function SignaturePad({ signer, hint = "Sign here", defaultColor = "black
     nibColor = stroke.color;
     visible.push({ stroke, d: strokePath(stroke, local) });
   }
-  const showHint = empty && !drawing && !wiping;
-  const hintHidden = reduced ? { opacity: 0 } : { opacity: 0, y: 6, scale: .97, filter: `blur(${blur.soft}px)` };
-  const t: Transition = reduced ? { duration: duration.instant } : spring.snappy;
+  const showHint = empty && !drawing;
 
   return <div className={[styles.root, className].filter(Boolean).join(" ")} data-ink={color}>
     <div ref={padRef} className={styles.pad} tabIndex={0} role="img" aria-roledescription="signature pad"
@@ -455,47 +430,34 @@ export function SignaturePad({ signer, hint = "Sign here", defaultColor = "black
         <X className={styles.mark} size={14} strokeWidth={1.75} />
         <span className={styles.baseline} />
         {signer && <span className={styles.signer}>{signer}</span>}
-        <AnimatePresence initial={false}>
-          {showHint && <motion.span key="hint" className={styles.hint} initial={hintHidden} animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
-            exit={{ ...hintHidden, transition: { duration: duration.fast, ease: [...ease.standard] } }}
-            transition={reduced ? { duration: duration.instant } : { duration: duration.standard, ease: [...ease.enter] }}>{hint}</motion.span>}
-        </AnimatePresence>
+        {showHint && <span className={styles.hint}>{hint}</span>}
       </div>
       <div ref={inkRef} className={styles.ink}>
         <svg viewBox={`0 0 ${PAD_WIDTH} ${PAD_HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
-          <AnimatePresence initial={false}>
-            {visible.map(({ stroke, d }) => <motion.path key={stroke.id} className={styles.stroke} data-color={stroke.color}
-              d={d ?? strokePath(stroke)} initial={history.fresh === stroke.id ? false : { opacity: 0 }} animate={{ opacity: 1 }}
-              exit={{ opacity: 0, transition: { duration: wiping ? 0 : duration.standard, ease: [...ease.standard] } }}
-              transition={{ duration: duration.standard, ease: [...ease.standard] }} />)}
-          </AnimatePresence>
+          {visible.map(({ stroke, d }) => <path key={stroke.id} className={styles.stroke} data-color={stroke.color} d={d ?? strokePath(stroke)} />)}
           <path ref={liveRef} className={styles.stroke} data-color={color} />
           {nib && <circle className={styles.nib} data-color={nibColor} cx={nib.x} cy={nib.y} r={WIDTHS[width].size * .9} />}
         </svg>
       </div>
-      {wiping && <motion.span className={styles.sweep} aria-hidden="true" initial={{ x: "0%", opacity: 0 }} animate={{ x: "100%", opacity: [0, 1, 1, 0] }}
-        transition={{ duration: .56, ease: [...ease.inOut], opacity: { duration: .56, times: [0, .12, .85, 1] } }} />}
     </div>
 
     <div className={styles.toolbar}>
       <div className={styles.group}>
-        <Choice label="Ink color" options={COLORS} value={color} onChange={next => { setColor(next); setStatus(`${INK[next].label} selected`); }} layoutId={`${uid}-color`} reduced={reduced}
+        <Choice label="Ink color" options={COLORS} value={color} onChange={next => { setColor(next); setStatus(`${INK[next].label} selected`); }}
           render={option => <span className={styles.swatch} data-color={option} />} name={option => INK[option].label} />
         <span className={styles.divider} aria-hidden="true" />
-        <Choice label="Stroke width" options={SIZES} value={width} onChange={next => { setWidth(next); setStatus(`${WIDTHS[next].label} nib selected`); }} layoutId={`${uid}-width`} reduced={reduced}
+        <Choice label="Stroke width" options={SIZES} value={width} onChange={next => { setWidth(next); setStatus(`${WIDTHS[next].label} nib selected`); }}
           render={option => <span className={styles.weight} style={{ width: WIDTHS[option].size + 2, height: WIDTHS[option].size + 2 }} />} name={option => WIDTHS[option].label} />
       </div>
       <div className={styles.group}>
-        <IconButton label="Undo" onClick={undo} disabled={!history.past.length || wiping}><Undo2 size={18} strokeWidth={1.75} aria-hidden="true" /></IconButton>
-        <IconButton label="Redo" onClick={redo} disabled={!history.future.length || wiping}><Redo2 size={18} strokeWidth={1.75} aria-hidden="true" /></IconButton>
-        <IconButton label={replaying ? "Stop replay" : "Replay signature"} onClick={toggleReplay} disabled={empty || wiping} pressed={replaying}>
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span key={replaying ? "stop" : "play"} className={styles.swap} initial={{ opacity: 0, scale: .6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: .6 }} transition={t}>
-              {replaying ? <Square size={15} strokeWidth={1.75} aria-hidden="true" /> : <Play size={17} strokeWidth={1.75} aria-hidden="true" />}
-            </motion.span>
-          </AnimatePresence>
+        <IconButton label="Undo" onClick={undo} disabled={!history.past.length}><Undo2 size={18} strokeWidth={1.75} aria-hidden="true" /></IconButton>
+        <IconButton label="Redo" onClick={redo} disabled={!history.future.length}><Redo2 size={18} strokeWidth={1.75} aria-hidden="true" /></IconButton>
+        <IconButton label={replaying ? "Stop replay" : "Replay signature"} onClick={toggleReplay} disabled={empty} pressed={replaying}>
+          <span className={styles.swap}>
+            {replaying ? <Square size={15} strokeWidth={1.75} aria-hidden="true" /> : <Play size={17} strokeWidth={1.75} aria-hidden="true" />}
+          </span>
         </IconButton>
-        <IconButton label="Clear signature" onClick={clear} disabled={empty || wiping}><Eraser size={18} strokeWidth={1.75} aria-hidden="true" /></IconButton>
+        <IconButton label="Clear signature" onClick={clear} disabled={empty}><Eraser size={18} strokeWidth={1.75} aria-hidden="true" /></IconButton>
       </div>
     </div>
 
@@ -503,13 +465,9 @@ export function SignaturePad({ signer, hint = "Sign here", defaultColor = "black
       <span className={styles.exportLabel}>Save as</span>
       {(["png", "svg"] as const).map(kind => <button key={kind} type="button" className={styles.export} onClick={() => save(kind)} disabled={empty}
         aria-label={`Download ${kind.toUpperCase()}`}>
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span key={saved === kind ? "done" : saved === "failed" ? "failed" : "idle"} className={styles.exportContent}
-            initial={{ opacity: 0, y: reduced ? 0 : 4, filter: reduced ? "blur(0px)" : `blur(${blur.subtle}px)` }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-            exit={{ opacity: 0, y: reduced ? 0 : -4, transition: { duration: duration.instant } }} transition={reduced ? { duration: duration.instant } : { duration: duration.fast, ease: [...ease.enter] }}>
-            {saved === kind ? <><Check size={15} strokeWidth={1.75} aria-hidden="true" />Saved</> : <><Download size={15} strokeWidth={1.75} aria-hidden="true" />{kind.toUpperCase()}</>}
-          </motion.span>
-        </AnimatePresence>
+        <span className={styles.exportContent}>
+          {saved === kind ? <><Check size={15} strokeWidth={1.75} aria-hidden="true" />Saved</> : <><Download size={15} strokeWidth={1.75} aria-hidden="true" />{kind.toUpperCase()}</>}
+        </span>
       </button>)}
     </div>
     <p id={`${uid}-keys`} className={styles.srOnly}>Press Control or Command Z to undo, add Shift to redo, and Delete to clear.</p>
@@ -521,9 +479,9 @@ function IconButton({ label, onClick, disabled, pressed, children }: { label: st
   return <button type="button" className={styles.iconButton} aria-label={label} title={label} onClick={onClick} disabled={disabled} aria-pressed={pressed}>{children}</button>;
 }
 
-/** A compact radio group with a highlight that glides to the chosen option. Arrow keys move the choice. */
-function Choice<T extends string>({ label, options, value, onChange, render, name, layoutId, reduced }: {
-  label: string; options: T[]; value: T; onChange: (value: T) => void; render: (option: T) => ReactNode; name: (option: T) => string; layoutId: string; reduced: boolean;
+/** A compact radio group; the chosen option carries its own background. Arrow keys move the choice. */
+function Choice<T extends string>({ label, options, value, onChange, render, name }: {
+  label: string; options: T[]; value: T; onChange: (value: T) => void; render: (option: T) => ReactNode; name: (option: T) => string;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   function onKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
@@ -537,7 +495,6 @@ function Choice<T extends string>({ label, options, value, onChange, render, nam
   return <div className={styles.choice} role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
     {options.map((option, index) => <button key={option} ref={node => { refs.current[index] = node; }} type="button" role="radio" aria-checked={option === value}
       aria-label={name(option)} title={name(option)} tabIndex={option === value ? 0 : -1} className={styles.option} onClick={() => onChange(option)}>
-      {option === value && <motion.span layoutId={layoutId} className={styles.selected} transition={reduced ? { duration: 0 } : spring.morph} />}
       {render(option)}
     </button>)}
   </div>;

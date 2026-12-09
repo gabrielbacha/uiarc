@@ -2,10 +2,7 @@
 
 import { forwardRef, useCallback, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode, UIEvent } from "react";
-import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
-import type { Transition } from "motion/react";
 import { Hash } from "lucide-react";
-import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./mention-input.module.css";
 
 export type MentionKind = "person" | "channel";
@@ -84,16 +81,6 @@ type Trigger = { kind: MentionKind; start: number; query: string };
 const EMPTY: MentionValue = { text: "", mentions: [] };
 const SYMBOL: Record<MentionKind, string> = { person: "@", channel: "#" };
 const POPOVER_WIDTH = 272;
-const { spring, duration, ease } = motionTokens;
-const enter = [...ease.enter] as [number, number, number, number];
-const standard = [...ease.standard] as [number, number, number, number];
-const physical = (visualDuration: number, bounce: number): Transition => {
-  const root = 2 * Math.PI / (visualDuration * 1.2);
-  return { type: "spring", stiffness: root * root, damping: 2 * (1 - bounce) * root, mass: 1 };
-};
-const GLIDE = physical(.3, 0), GROW = physical(spring.smooth.visualDuration, 0);
-/** First placements. A jump made in the commit that mounts its element never reaches the DOM; an instant animation lands on the first frame. */
-const INSTANT: Transition = { duration: 0 };
 
 export const mentionText = (kind: MentionKind, label: string) => `${SYMBOL[kind]}${label}`;
 
@@ -162,13 +149,14 @@ function Highlight({ text, query }: { text: string; query: string }) {
 /**
  * A textarea with `@` people and `#` channel mentions. Mentions are atomic: the caret steps over them and one Backspace removes the whole token.
  * The value carries plain text plus a structured `mentions` array with offsets, ready to store or notify.
+ * Fork (MOTION.md): the field takes its new height at once (no spring); the popover opens with a short CSS fade and scale and
+ * closes at once; the active row is marked by its own background (no gliding highlight, no panel height spring).
  */
 export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(function MentionInput({
   value: valueProp, defaultValue, onChange, people, channels, onMentionAdd, onSubmit, submitOnEnter = false,
   placeholder, minRows = 1, maxRows = 8, placement = "auto", maxSuggestions = 6, disabled, name, id,
   "aria-label": ariaLabel, "aria-describedby": describedBy, className,
 }, ref) {
-  const reduced = !!useReducedMotion();
   const uid = useId();
   const listId = `${uid}-list`;
   const [inner, setInner] = useState<MentionValue>(defaultValue ?? EMPTY);
@@ -336,10 +324,8 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
     get textarea() { return areaRef.current; },
   }), [commit, typeText]);
 
-  /* Autosize: the backdrop mirrors the text, so its height is the content height. The field springs to it within the row limits. */
-  const height = useMotionValue<number | "auto">("auto");
+  /* Autosize: the backdrop mirrors the text, so its height is the content height. The field takes it within the row limits. */
   const [limits, setLimits] = useState({ min: 0, max: Infinity });
-  const measured = useRef(false);
   useLayoutEffect(() => {
     const backdrop = backdropRef.current;
     if (!backdrop) return;
@@ -350,20 +336,15 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
     setLimits(current => current.min === next.min && current.max === next.max ? current : next);
   }, [maxRows, minRows]);
   useLayoutEffect(() => {
-    const backdrop = backdropRef.current;
-    if (!backdrop || !limits.min) return;
-    const fit = () => {
-      const target = Math.min(limits.max, Math.max(limits.min, backdrop.offsetHeight));
-      const current = height.get();
-      if (!measured.current || reduced || typeof current !== "number") { animate(height, target, INSTANT); measured.current = true; return; }
-      if (Math.abs(current - target) > .5) animate(height, target, GROW);
-    };
+    const backdrop = backdropRef.current, field = fieldRef.current;
+    if (!backdrop || !field || !limits.min) return;
+    const fit = () => { field.style.height = `${Math.min(limits.max, Math.max(limits.min, backdrop.offsetHeight))}px`; };
     fit();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(fit);
     observer.observe(backdrop);
     return () => observer.disconnect();
-  }, [height, limits, reduced]);
+  }, [limits]);
 
   /* The popover hangs from the trigger character, measured from a marker in the mirrored text. */
   const [anchor, setAnchor] = useState<{ x: number; y: number; line: number; above: boolean } | null>(null);
@@ -381,45 +362,12 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
     setAnchor(current => current && current.x === x && current.y === y && current.above === above && current.line === line ? current : { x, y, line, above });
   }, [placement]);
   useLayoutEffect(() => { if (open) measureAnchor(); }, [measureAnchor, open, trigger?.start, value.text]);
-  // The popover mounts one commit after `open`, once the anchor is measured; the effects below wait for it.
-  const shown = open && !!anchor;
 
   const onScroll = (event: UIEvent<HTMLTextAreaElement>) => {
     const backdrop = backdropRef.current;
     if (backdrop) backdrop.style.transform = `translateY(${-event.currentTarget.scrollTop}px)`;
     measureAnchor();
   };
-
-  /* The list's highlight glides between rows; the panel springs its height as matches come and go. */
-  const listRef = useRef<HTMLUListElement>(null);
-  const hy = useMotionValue(0), hh = useMotionValue(0);
-  const placed = useRef(false);
-  const panelHeight = useMotionValue<number | "auto">("auto");
-  useLayoutEffect(() => {
-    const row = listRef.current?.querySelector<HTMLElement>(`[data-index="${activeIndex}"]`);
-    if (!row) return;
-    if (reduced || !placed.current) { animate(hy, row.offsetTop, INSTANT); animate(hh, row.offsetHeight, INSTANT); placed.current = true; return; }
-    animate(hy, row.offsetTop, GLIDE);
-    animate(hh, row.offsetHeight, GLIDE);
-  }, [activeIndex, hh, hy, reduced, shown, suggestions]);
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const panelSized = useRef(false);
-  useLayoutEffect(() => {
-    // The leaving list keeps its highlight while it fades; the next open places it fresh.
-    if (!shown) { panelSized.current = false; placed.current = false; return; }
-    const body = bodyRef.current;
-    if (!body) return;
-    const fit = () => {
-      const target = body.offsetHeight;
-      if (!panelSized.current || reduced) { animate(panelHeight, target, INSTANT); panelSized.current = true; return; }
-      animate(panelHeight, target, GROW);
-    };
-    fit();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(fit);
-    observer.observe(body);
-    return () => observer.disconnect();
-  }, [panelHeight, reduced, shown, trigger?.start]);
 
   /* Mirror: the same text as the textarea, with tokens drawn in place and a marker at the open trigger. */
   const mirror = useMemo(() => {
@@ -441,11 +389,10 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
   }, [open, trigger, value.mentions, value.text]);
 
   const optionId = (index: number) => `${uid}-option-${index}`;
-  const popIn = reduced ? { opacity: 0 } : { opacity: 0, scale: .96, y: anchor?.above ? 4 : -4 };
   const countLabel = open ? (suggestions.length ? `${suggestions.length} ${trigger?.kind === "person" ? (suggestions.length === 1 ? "person" : "people") : (suggestions.length === 1 ? "channel" : "channels")}` : "No matches") : "";
 
   return <div ref={rootRef} className={[styles.root, className].filter(Boolean).join(" ")} data-disabled={disabled || undefined}>
-    <motion.div ref={fieldRef} className={styles.field} style={{ height }} data-focused={focused || undefined}>
+    <div ref={fieldRef} className={styles.field} data-focused={focused || undefined}>
       <div ref={backdropRef} className={styles.backdrop} aria-hidden="true">{mirror}{"\u200b"}</div>
       <textarea
         ref={areaRef}
@@ -472,22 +419,17 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
         onFocus={() => setFocused(true)}
         onBlur={() => { setFocused(false); setCaret(null); }}
       />
-    </motion.div>
+    </div>
     <span className={styles.srOnly} aria-live="polite">{countLabel}</span>
-    <AnimatePresence>
-      {open && anchor && <motion.div
+    {open && anchor && <div
         key={trigger?.start}
         className={styles.popover}
         data-above={anchor.above || undefined}
-        style={{ left: anchor.x, top: anchor.y, height: panelHeight, transformOrigin: anchor.above ? "14px 100%" : "14px 0" }}
-        initial={popIn}
-        animate={{ opacity: 1, scale: 1, y: 0, transition: reduced ? { duration: duration.fast } : { ...spring.snappy, opacity: { duration: duration.fast, ease: enter } } }}
-        exit={{ ...popIn, transition: { duration: duration.exit * .7, ease: standard } }}
+        style={{ left: anchor.x, top: anchor.y, transformOrigin: anchor.above ? "14px 100%" : "14px 0" }}
         onMouseDown={event => event.preventDefault()}
       >
-        <div ref={bodyRef} className={styles.popoverBody}>
-          {suggestions.length ? <ul ref={listRef} id={listId} role="listbox" aria-label={trigger?.kind === "person" ? "People" : "Channels"} className={styles.list}>
-            <motion.li aria-hidden="true" className={styles.highlight} style={{ y: hy, height: hh }} />
+        <div className={styles.popoverBody}>
+          {suggestions.length ? <ul id={listId} role="listbox" aria-label={trigger?.kind === "person" ? "People" : "Channels"} className={styles.list}>
             {suggestions.map((suggestion, index) => <li
               key={`${suggestion.kind}-${suggestion.item.id}`}
               id={optionId(index)}
@@ -514,8 +456,7 @@ export const MentionInput = forwardRef<MentionInputHandle, MentionInputProps>(fu
             </li>)}
           </ul> : <p className={styles.empty}>No {trigger?.kind === "person" ? "people" : "channels"} match “{trigger?.query}”</p>}
         </div>
-      </motion.div>}
-    </AnimatePresence>
+      </div>}
   </div>;
 });
 

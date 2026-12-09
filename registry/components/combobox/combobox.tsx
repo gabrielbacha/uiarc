@@ -1,6 +1,5 @@
 "use client";
 
-import { animate, AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, ChevronDown, Search, X } from "lucide-react";
 import {
   forwardRef,
@@ -11,8 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { InputHTMLAttributes, KeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from "react";
-import { motionTokens } from "@/lib/motion-tokens";
+import type { InputHTMLAttributes, KeyboardEvent, MouseEvent as ReactMouseEvent } from "react";
 import styles from "./combobox.module.css";
 
 export interface ComboboxOption {
@@ -35,20 +33,10 @@ export interface ComboboxProps
   className?: string;
 }
 
-/** Follows the listbox height with a critically damped spring, so filtering never snaps the menu. */
-function AutoHeight({ children, reduceMotion }: { children: ReactNode; reduceMotion: boolean | null }) {
-  const innerRef = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState<number | "auto">("auto");
-  useEffect(() => {
-    const inner = innerRef.current;
-    if (!inner) return;
-    const observer = new ResizeObserver(() => setHeight(inner.offsetHeight));
-    observer.observe(inner);
-    return () => observer.disconnect();
-  }, []);
-  return <motion.div className={styles.autoHeight} initial={false} animate={{ height }} transition={reduceMotion ? { duration: 0 } : motionTokens.spring.smooth}><div ref={innerRef}>{children}</div></motion.div>;
-}
-
+/**
+ * Fork (MOTION.md): the list opens with a 120ms CSS fade and .98 scale and closes at once; filtering changes its height at
+ * once; a chosen label and the empty message appear without a blur or rise; the clear button fades in.
+ */
 export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Combobox(
   {
     label,
@@ -74,7 +62,6 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const optionRefs = useRef<Record<string, HTMLDivElement | null>>({});
-  const reduceMotion = useReducedMotion();
   const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -83,20 +70,6 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
   const selectedOption = options.find((option) => option.value === selectedValue);
 
   useImperativeHandle(forwardedRef, () => inputRef.current as HTMLInputElement);
-
-  // A chosen label settles into the field: it rises in from below with a soft blur. Clearing fades the
-  // placeholder in instead of snapping from the old label.
-  const settledValue = useRef(selectedValue);
-  useEffect(() => {
-    if (settledValue.current === selectedValue) return;
-    settledValue.current = selectedValue;
-    const input = inputRef.current;
-    if (!input || reduceMotion || (selectedValue && open)) return;
-    const controls = selectedValue
-      ? animate(input, { opacity: [0, 1], y: ["0.35em", "0em"], filter: [`blur(${motionTokens.blur.soft}px)`, "blur(0px)"] }, { duration: motionTokens.duration.standard, ease: [...motionTokens.ease.enter] })
-      : animate(input, { opacity: [0, 1] }, { duration: motionTokens.duration.fast, ease: [...motionTokens.ease.enter] });
-    return () => controls.complete();
-  }, [selectedValue, reduceMotion, open]);
 
   const filteredOptions = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
@@ -225,36 +198,22 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
           }}
           onKeyDown={handleKeyDown}
         />
-        <AnimatePresence initial={false}>
-          {selectedOption && !disabled && (
-            <motion.button
-              type="button"
-              className={styles.clear}
-              aria-label="Clear selection"
-              onMouseDown={event => event.preventDefault()}
-              onClick={clear}
-              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.6, filter: `blur(${motionTokens.blur.subtle}px)` }}
-              animate={{ opacity: 1, scale: 1, filter: "blur(0px)", transition: reduceMotion ? { duration: motionTokens.duration.instant } : { ...motionTokens.spring.snappy, opacity: { duration: motionTokens.duration.fast } } }}
-              exit={{ opacity: 0, ...(reduceMotion ? {} : { scale: 0.6, filter: `blur(${motionTokens.blur.subtle}px)` }), transition: { duration: motionTokens.duration.instant, ease: [...motionTokens.ease.standard] } }}
-              whileTap={{ scale: reduceMotion ? 1 : 0.96, transition: { duration: motionTokens.duration.instant, ease: [...motionTokens.ease.standard] } }}
-            >
-              <X size={16} strokeWidth={1.75} aria-hidden="true" />
-            </motion.button>
-          )}
-        </AnimatePresence>
+        {selectedOption && !disabled && (
+          <button
+            type="button"
+            className={styles.clear}
+            aria-label="Clear selection"
+            onMouseDown={event => event.preventDefault()}
+            onClick={clear}
+          >
+            <X size={16} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        )}
         <ChevronDown className={styles.chevron} size={16} strokeWidth={1.75} aria-hidden="true" />
       </div>
       {description && <span id={hintId} className={styles.hint}>{description}</span>}
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            className={styles.popover}
-            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1, transition: reduceMotion ? { duration: motionTokens.duration.instant } : { ...motionTokens.spring.snappy, opacity: { duration: motionTokens.duration.fast, ease: [...motionTokens.ease.enter] } } }}
-            exit={{ opacity: 0, ...(reduceMotion ? {} : { y: -4, scale: 0.98 }), transition: { duration: motionTokens.duration.instant, ease: [...motionTokens.ease.standard] } }}
-            role="presentation"
-          >
-            <AutoHeight reduceMotion={reduceMotion}>
+      {open && (
+          <div className={styles.popover} role="presentation">
             <div id={listboxId} className={styles.listbox} role="listbox" aria-label={`${label} options`}>
               {filteredOptions.length ? filteredOptions.map((option, index) => (
                 <div
@@ -274,12 +233,10 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
                   <span>{option.label}</span>
                   {option.value === selectedValue && <Check className={styles.check} size={16} strokeWidth={1.75} aria-hidden="true" />}
                 </div>
-              )) : <motion.div className={styles.empty} role="status" initial={reduceMotion ? false : { opacity: 0, y: 4, filter: `blur(${motionTokens.blur.soft}px)` }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: motionTokens.duration.standard, ease: [...motionTokens.ease.enter] }}>{emptyMessage}</motion.div>}
+              )) : <div className={styles.empty} role="status">{emptyMessage}</div>}
             </div>
-            </AutoHeight>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+      )}
     </div>
   );
 });

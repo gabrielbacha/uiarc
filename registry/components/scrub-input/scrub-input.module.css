@@ -90,7 +90,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 .unit[data-cycle] { cursor: pointer; transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard); }
-.unit[data-cycle]:active { transform: scale(.94); }
+.unit[data-cycle]:active { transform: scale(.96); }
 .unitText { display: block; }
 
 .tag {
@@ -106,7 +106,9 @@
   font-variant-numeric: tabular-nums;
   line-height: 16px;
   pointer-events: none;
+  animation: fade-in var(--duration-fast) var(--ease-out);
 }
+@keyframes fade-in { from { opacity: 0; } }
 
 /* States. Hover and focus speak through the shell's edge; a scrub darkens the label so the grab reads as held. */
 .root:focus-within .shell { border-color: var(--border-strong); background: var(--surface); }
@@ -124,12 +126,13 @@
 }
 
 /* The stand-in cursor while the pointer is locked. It lives on the body, so it uses literal colors that read on any page. */
-.cursor { position: fixed; z-index: 2147483647; top: 0; left: 0; display: flex; align-items: center; gap: 4px; margin: -8px 0 0 -13px; pointer-events: none; }
+.cursor { position: fixed; z-index: 2147483647; top: 0; left: 0; display: flex; align-items: center; gap: 4px; margin: -8px 0 0 -13px; pointer-events: none; animation: fade-in var(--duration-instant) var(--ease-out); }
 .cursorGlyph { display: block; filter: drop-shadow(0 1px 2px oklch(0% 0 0 / .3)); }
 .cursorGlyph path { fill: oklch(15% 0 0); stroke: white; stroke-width: 1.4; stroke-linejoin: round; }
-.multiplier { padding: 1px 6px; border-radius: 9999px; background: oklch(15% 0 0); color: white; font-family: var(--font-body, sans-serif); font-size: var(--text-xs, .75rem); font-variant-numeric: tabular-nums; line-height: 16px; }
+.multiplier { padding: 1px 6px; border-radius: 9999px; background: oklch(15% 0 0); color: white; font-family: var(--font-body, sans-serif); font-size: var(--text-xs, .75rem); font-variant-numeric: tabular-nums; line-height: 16px; animation: fade-in var(--duration-fast) var(--ease-out); }
 
 @media (prefers-reduced-motion: reduce) {
   .shell, .handle, .unit[data-cycle] { transition-duration: var(--duration-instant); }
   .unit[data-cycle]:active { transform: none; }
+  .tag, .multiplier { animation: none; }
 }

@@ -20,8 +20,9 @@
 .signer { position: absolute; left: 7%; top: calc(72% + 8px); color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-body); }
 .hint {
   position: absolute; left: 50%; top: 72%; translate: -50% calc(-100% - 8px); color: var(--text-muted);
-  font-size: var(--text-lg); line-height: var(--leading-body); white-space: nowrap;
+  font-size: var(--text-lg); line-height: var(--leading-body); white-space: nowrap; animation: fade-in var(--duration-standard) var(--ease-out);
 }
+@keyframes fade-in { from { opacity: 0; } }
 
 .ink { position: absolute; inset: 0; pointer-events: none; }
 .ink svg { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -29,17 +30,6 @@
 .stroke[data-color="blue"], .nib[data-color="blue"] { fill: var(--ink-blue); }
 .stroke[data-color="violet"], .nib[data-color="violet"] { fill: var(--ink-violet); }
 .nib { fill: var(--ink-black); opacity: .35; }
-
-/* The squeegee edge that clears the ink as it crosses the pad. */
-.sweep { position: absolute; inset: 0; pointer-events: none; }
-.sweep::before {
-  content: ""; position: absolute; top: 8%; bottom: 8%; left: -1px; width: 2px; border-radius: 2px;
-  background: var(--foreground); opacity: .5;
-}
-.sweep::after {
-  content: ""; position: absolute; top: 0; bottom: 0; left: -28px; width: 28px;
-  background: linear-gradient(to right, transparent, color-mix(in oklab, var(--foreground) 5%, transparent));
-}
 
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .group { display: flex; align-items: center; gap: 2px; }
@@ -50,7 +40,7 @@
   position: relative; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--radius-pill);
   background: transparent; color: var(--foreground); cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
-.selected { position: absolute; inset: 0; border-radius: inherit; background: var(--surface-muted); box-shadow: inset 0 0 0 1px var(--border); }
+.option[aria-checked="true"] { background: var(--surface-muted); box-shadow: inset 0 0 0 1px var(--border); }
 .swatch { position: relative; width: 16px; height: 16px; border-radius: 50%; background: var(--ink-black); }
 .swatch[data-color="blue"] { background: var(--ink-blue); }
 .swatch[data-color="violet"] { background: var(--ink-violet); }
@@ -59,9 +49,9 @@
 .iconButton {
   display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--radius-pill);
   background: transparent; color: var(--text-secondary); cursor: pointer; -webkit-tap-highlight-color: transparent;
-  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), transform var(--duration-instant) var(--ease-standard);
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-out);
 }
-.iconButton:active:not(:disabled) { transform: scale(.94); }
+.iconButton:active:not(:disabled) { transform: scale(.96); }
 .iconButton:disabled { color: var(--text-muted); opacity: .45; cursor: default; }
 .iconButton[aria-pressed="true"] { background: var(--surface-muted); color: var(--foreground); }
 .swap { display: grid; place-items: center; }
@@ -71,7 +61,7 @@
 .export {
   display: grid; min-width: 76px; height: var(--control-height-sm); padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-control);
   background: var(--surface); color: var(--foreground); font: inherit; font-size: var(--text-sm); cursor: pointer; -webkit-tap-highlight-color: transparent;
-  transition: background-color var(--duration-fast) var(--ease-standard), transform var(--duration-instant) var(--ease-standard);
+  transition: background-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-out);
 }
 .export:active:not(:disabled) { transform: scale(.97); }
 .export:disabled { color: var(--text-muted); cursor: default; }
@@ -82,3 +72,5 @@
 @media (hover: hover) and (pointer: fine) {
   .option:hover, .iconButton:hover:not(:disabled), .export:hover:not(:disabled) { background: var(--surface-muted); color: var(--foreground); }
 }
+
+@media (prefers-reduced-motion: reduce) { .pad, .iconButton, .export { transition: none; } .hint { animation: none; } }

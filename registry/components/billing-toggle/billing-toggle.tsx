@@ -1,9 +1,6 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, motion, useReducedMotion, type Transition, type Variants } from "motion/react";
-import { AnimatedCounter } from "@/registry/components/animated-counter/animated-counter";
-import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./billing-toggle.module.css";
 
 export interface BillingToggleOption {
@@ -25,34 +22,20 @@ export interface BillingToggleProps {
   className?: string;
 }
 
-const { duration, ease, blur } = motionTokens;
-
-/** Critically damped: the thumb glides and lands without overshoot. */
-const glide: Transition = { type: "spring", visualDuration: 0.34, bounce: 0 };
-
 const DEFAULT_OPTIONS: BillingToggleOption[] = [
   { value: "monthly", label: "Monthly" },
   { value: "yearly", label: "Yearly", badge: "Save 20%" },
 ];
 
-const swap: Variants = {
-  hidden: { opacity: 0, y: "0.45em", filter: `blur(${blur.subtle}px)` },
-  shown: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: duration.standard, ease: [...ease.enter] } },
-  gone: { opacity: 0, y: "-0.45em", filter: `blur(${blur.subtle}px)`, transition: { duration: duration.fast, ease: [...ease.standard] } },
-};
-const still: Variants = { hidden: { opacity: 0 }, shown: { opacity: 1, transition: { duration: duration.fast } }, gone: { opacity: 0, transition: { duration: 0 } } };
-
 /**
- * Text that swaps in place. Every candidate sits in the same grid cell, so the box always has the
+ * Text that changes in place. Every candidate sits in the same grid cell, so the box always has the
  * width of the longest one and nothing around it moves when the text changes.
  */
-function StableSwap({ text, candidates, reduced, className }: { text: string; candidates: string[]; reduced: boolean; className?: string }) {
+function StableSwap({ text, candidates, className }: { text: string; candidates: string[]; className?: string }) {
   return (
     <span className={[styles.swap, className].filter(Boolean).join(" ")}>
       {[...new Set(candidates)].map(candidate => <span key={candidate} className={styles.swapSizer} aria-hidden="true">{candidate}</span>)}
-      <AnimatePresence initial={false}>
-        <motion.span key={text} className={styles.swapText} variants={reduced ? still : swap} initial="hidden" animate="shown" exit="gone">{text}</motion.span>
-      </AnimatePresence>
+      <span className={styles.swapText}>{text}</span>
     </span>
   );
 }
@@ -60,11 +43,11 @@ function StableSwap({ text, candidates, reduced, className }: { text: string; ca
 type Thumb = { x: number; width: number };
 
 /**
- * A billing period switch. One thumb glides between the options on a critically damped spring, and
- * the savings note on the cheaper period tints and rewrites itself in place once it is chosen.
+ * A billing period switch. One thumb slides between the options, and the savings note on the cheaper
+ * period tints and rewrites itself in place once it is chosen.
+ * Fork (MOTION.md): the thumb moves with a CSS translate and width transition (no spring); the badge text changes at once.
  */
 export function BillingToggle({ value, onValueChange, options = DEFAULT_OPTIONS, label = "Billing period", size = "md", className }: BillingToggleProps) {
-  const reduced = !!useReducedMotion();
   const rootRef = useRef<HTMLDivElement>(null);
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const [thumb, setThumb] = useState<Thumb | null>(null);
@@ -97,13 +80,7 @@ export function BillingToggle({ value, onValueChange, options = DEFAULT_OPTIONS,
   return (
     <div ref={rootRef} role="radiogroup" aria-label={label} className={[styles.root, className].filter(Boolean).join(" ")} data-size={size}>
       {thumb ? (
-        <motion.span
-          className={styles.thumb}
-          aria-hidden="true"
-          initial={false}
-          animate={{ x: thumb.x, width: thumb.width }}
-          transition={reduced ? { duration: 0 } : glide}
-        />
+        <span className={styles.thumb} aria-hidden="true" style={{ translate: `${thumb.x}px 0`, width: thumb.width }} />
       ) : null}
       {options.map((option, index) => {
         const selected = index === selectedIndex;
@@ -127,7 +104,7 @@ export function BillingToggle({ value, onValueChange, options = DEFAULT_OPTIONS,
               <span className={styles.label}>{option.label}</span>
               {badgeText ? (
                 <span className={styles.badge} data-active={selected || undefined}>
-                  <StableSwap text={badgeText} candidates={candidates} reduced={reduced} />
+                  <StableSwap text={badgeText} candidates={candidates} />
                 </span>
               ) : null}
             </span>
@@ -149,54 +126,32 @@ export interface BillingPriceProps {
   className?: string;
 }
 
-const clip: Transition = { type: "spring", visualDuration: 0.36, bounce: 0 };
+const formats = new Map<number, Intl.NumberFormat>();
+const formatAmount = (amount: number, decimals: number) => {
+  let format = formats.get(decimals);
+  if (!format) { format = new Intl.NumberFormat("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }); formats.set(decimals, format); }
+  return format.format(amount);
+};
 
-/** A price that rolls to its new amount. The old price and the period ease their width, so nothing beside them jumps. */
+/**
+ * A price with an optional struck-through old price and a period.
+ * Fork (MOTION.md): the amount and the period change at once (no digit roll, no width ease); the old price fades in with CSS.
+ */
 export function BillingPrice({ amount, currency = "$", period, was, decimals = 0, className }: BillingPriceProps) {
-  const reduced = !!useReducedMotion();
   const showWas = was !== undefined && was > amount;
-  const periodRef = useRef<HTMLSpanElement>(null);
-  const [periodWidth, setPeriodWidth] = useState<number | null>(null);
-
-  useLayoutEffect(() => {
-    const sizer = periodRef.current;
-    if (sizer) setPeriodWidth(sizer.offsetWidth);
-  }, [period]);
-
   return (
     <span className={[styles.price, className].filter(Boolean).join(" ")}>
       <span className={styles.amount}>
         <span className={styles.currency}>{currency}</span>
-        <span className={styles.counter}><AnimatedCounter value={amount} decimals={decimals} /></span>
+        <span className={styles.counter}>{formatAmount(amount, decimals)}</span>
       </span>
       <span className={styles.aside}>
-        <AnimatePresence initial={false}>
-          {showWas ? (
-            <motion.span
-              key="was"
-              className={styles.wasSlot}
-              initial={reduced ? { opacity: 0 } : { opacity: 0, width: 0 }}
-              animate={{ opacity: 1, width: "auto" }}
-              exit={reduced ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, width: 0, transition: { ...clip, opacity: { duration: duration.fast } } }}
-              transition={reduced ? { duration: duration.fast } : { ...clip, opacity: { duration: duration.standard, ease: [...ease.enter] } }}
-            >
-              <del className={styles.was}>{currency}{was.toFixed(decimals)}</del>
-            </motion.span>
-          ) : null}
-        </AnimatePresence>
-        {period ? (
-          <motion.span
-            className={styles.period}
-            initial={false}
-            animate={periodWidth === null ? undefined : { width: periodWidth }}
-            transition={reduced ? { duration: 0 } : clip}
-          >
-            <span ref={periodRef} className={styles.periodSizer} aria-hidden="true">{period}</span>
-            <AnimatePresence initial={false}>
-              <motion.span key={period} className={styles.periodText} variants={reduced ? still : swap} initial="hidden" animate="shown" exit="gone">{period}</motion.span>
-            </AnimatePresence>
-          </motion.span>
+        {showWas ? (
+          <span className={styles.wasSlot}>
+            <del className={styles.was}>{currency}{was.toFixed(decimals)}</del>
+          </span>
         ) : null}
+        {period ? <span className={styles.period}>{period}</span> : null}
       </span>
     </span>
   );

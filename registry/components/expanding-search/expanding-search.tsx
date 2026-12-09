@@ -1,12 +1,9 @@
 "use client";
 
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { flushSync } from "react-dom";
-import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion } from "motion/react";
-import type { MotionValue } from "motion/react";
 import { Search, X } from "lucide-react";
-import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./expanding-search.module.css";
 
 export interface ExpandingSearchItem {
@@ -23,7 +20,7 @@ export interface ExpandingSearchItem {
 
 /**
  * A search that waits as an icon button until it is needed. Use it in headers and toolbars where a full field would crowd the layout.
- * The button morphs into the field, results unfold beneath it, and Escape, choosing a result, or leaving the field empty folds it back into the icon.
+ * The button widens into the field, results open beneath it, and Escape, choosing a result, or leaving the field empty folds it back into the icon.
  * Place it in the space the field may grow into; it fills that space's width and keeps the button on the `anchor` edge.
  */
 export interface ExpandingSearchProps {
@@ -49,9 +46,6 @@ export interface ExpandingSearchProps {
 type Group = { name: string; items: ExpandingSearchItem[] };
 type Mode = "suggestions" | "results" | "empty";
 
-const enter = [...motionTokens.ease.enter] as [number, number, number, number];
-const standard = [...motionTokens.ease.standard] as [number, number, number, number];
-const FALLBACK_SIZE = 44;
 
 /** Title starts beat word starts, which beat matches inside a word, which beat keyword and meta matches. Ties keep the original order. */
 function rank(items: ExpandingSearchItem[], query: string, limit: number) {
@@ -81,111 +75,56 @@ function Match({ text, query }: { text: string; query: string }) {
   return <>{text.slice(0, at)}<mark className={styles.mark}>{text.slice(at, at + query.length)}</mark>{text.slice(at + query.length)}</>;
 }
 
-/** The panel shares the field's width value, so on first open it unfolds out of the field; afterwards only its height follows the content. */
-function Panel({ width, reduced, children }: { width: MotionValue<number>; reduced: boolean; children: ReactNode }) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const height = useMotionValue(0);
-  useLayoutEffect(() => {
-    const panel = panelRef.current, body = bodyRef.current;
-    if (!panel || !body || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      const next = body.offsetHeight + panel.offsetHeight - panel.clientHeight;
-      if (reduced) height.jump(next);
-      else animate(height, next, motionTokens.spring.smooth);
-    });
-    observer.observe(body);
-    return () => observer.disconnect();
-  }, [height, reduced]);
-  // Reduced motion skips the unfold: the panel is its content's height from the first frame and only fades.
-  return <motion.div ref={panelRef} className={styles.panel} style={{ width, height: reduced ? "auto" : height }}
-    initial={{ opacity: 0 }}
-    animate={{ opacity: 1, transition: { duration: reduced ? .15 : motionTokens.duration.fast, ease: enter } }}
-    exit={{ opacity: 0, transition: { duration: reduced ? .1 : motionTokens.duration.instant, ease: standard } }}>
-    <div ref={bodyRef} className={styles.body}>{children}</div>
-  </motion.div>;
+/** The results layer. Fork (MOTION.md): it opens with a 120ms CSS fade and .98 scale and closes at once; its height follows the
+ * content at once and it no longer unfolds out of the field's width. */
+function Panel({ children }: { children: ReactNode }) {
+  return <div className={styles.panel}><div className={styles.body}>{children}</div></div>;
 }
 
-/** Offsets ignore transforms, so they describe where rows sit in the list, not where a gliding row happens to be mid-flight. */
-function offsetWithin(node: HTMLElement, container: HTMLElement) {
-  let top = 0;
-  let current: HTMLElement | null = node;
-  while (current && current !== container) { top += current.offsetTop; current = current.offsetParent as HTMLElement | null; }
-  return top;
-}
+interface ListboxProps { id: string; label: string; groups: Group[]; query: string; activeIndex: number; optionId: (item: ExpandingSearchItem) => string; keyboard: RefObject<boolean>; onHover: (index: number) => void; onChoose: (item: ExpandingSearchItem) => void }
 
-interface ListboxProps { id: string; label: string; groups: Group[]; query: string; activeIndex: number; optionId: (item: ExpandingSearchItem) => string; reduced: boolean; keyboard: RefObject<boolean>; onHover: (index: number) => void; onChoose: (item: ExpandingSearchItem) => void }
-
-function Listbox({ id, label, groups, query, activeIndex, optionId, reduced, keyboard, onHover, onChoose }: ListboxProps) {
-  const listRef = useRef<HTMLDivElement>(null);
+/** Fork (MOTION.md): the highlight is a CSS background on the active row (no glide), and rows and groups change at once (no layout glide or fade). */
+function Listbox({ id, label, groups, query, activeIndex, optionId, keyboard, onHover, onChoose }: ListboxProps) {
   const flat = groups.flatMap(group => group.items);
-  const layoutKey = flat.map(item => item.id).join("|");
   const activeItem = flat[activeIndex];
   const activeId = activeItem ? optionId(activeItem) : "";
-  /** The highlight lives inside the active row, so it rides that row wherever it glides. Moving to another row, it starts where the old one was and springs home. */
-  const travel = useMotionValue(0);
-  const fade = useMotionValue(1);
-  const last = useRef<{ id: string; set: string; top: number } | null>(null);
 
   useLayoutEffect(() => {
-    const list = listRef.current;
     const row = activeId ? document.getElementById(activeId) : null;
-    if (!list || !row) { last.current = null; return; }
-    const top = offsetWithin(row, list);
-    const previous = last.current;
-    last.current = { id: activeId, set: layoutKey, top };
-    // Same row: its highlight is already in place, and any travel still in flight stays relative to it.
-    if (previous?.id === activeId) return;
-    if (previous && previous.set === layoutKey && !reduced) {
-      const velocity = travel.getVelocity();
-      travel.jump(previous.top + travel.get() - top);
-      animate(travel, 0, { ...motionTokens.spring.snappy, velocity });
-    } else {
-      // Nothing was highlighted, or new results arrived: it fades in on its row, without travel.
-      travel.jump(0);
-      if (reduced) fade.jump(1); else { fade.jump(0); animate(fade, 1, { duration: motionTokens.duration.instant, ease: enter }); }
-    }
-    if (keyboard.current) row.scrollIntoView({ block: "nearest" });
-  }, [activeId, layoutKey, reduced, travel, fade, keyboard]);
+    if (row && keyboard.current) row.scrollIntoView({ block: "nearest" });
+  }, [activeId, keyboard]);
 
-  return <div ref={listRef} id={id} role="listbox" aria-label={label} className={styles.listbox}>
-    <AnimatePresence mode="popLayout" initial={false}>
-      {groups.map(group => {
-        const headingId = `${id}-${group.name || "results"}`.replace(/\s+/g, "-");
-        return <motion.div key={group.name} role="group" aria-labelledby={group.name ? headingId : undefined} className={styles.group}
-          layout={reduced ? false : "position"} layoutDependency={layoutKey}
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: .08 } }}
-          transition={{ opacity: { duration: motionTokens.duration.fast, ease: enter }, layout: motionTokens.spring.smooth }}>
-          {group.name && <div id={headingId} className={styles.groupLabel} role="presentation">{group.name}</div>}
-          <AnimatePresence mode="popLayout" initial={false}>
-            {group.items.map(item => {
-              const position = flat.indexOf(item);
-              const active = position === activeIndex;
-              return <motion.div key={item.id} id={optionId(item)} role="option" aria-selected={active} data-active={active || undefined} className={styles.option}
-                layout={reduced ? false : "position"} layoutDependency={layoutKey}
-                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: .08 } }}
-                transition={{ opacity: { duration: motionTokens.duration.fast, ease: enter }, layout: motionTokens.spring.smooth }}
-                onPointerMove={() => { if (!active) { keyboard.current = false; onHover(position); } }}
-                onMouseDown={event => event.preventDefault()}
-                onClick={() => onChoose(item)}>
-                {active && <motion.span className={styles.highlight} style={{ y: travel, opacity: fade }} aria-hidden="true" />}
-                {item.icon && <span className={styles.optionIcon} aria-hidden="true">{item.icon}</span>}
-                <span className={styles.optionText}>
-                  <span className={styles.optionTitle}><Match text={item.title} query={query} /></span>
-                  {item.meta && <span className={styles.optionMeta}>{item.meta}</span>}
-                </span>
-              </motion.div>;
-            })}
-          </AnimatePresence>
-        </motion.div>;
-      })}
-    </AnimatePresence>
+  return <div id={id} role="listbox" aria-label={label} className={styles.listbox}>
+    {groups.map(group => {
+      const headingId = `${id}-${group.name || "results"}`.replace(/\s+/g, "-");
+      return <div key={group.name} role="group" aria-labelledby={group.name ? headingId : undefined} className={styles.group}>
+        {group.name && <div id={headingId} className={styles.groupLabel} role="presentation">{group.name}</div>}
+        {group.items.map(item => {
+          const position = flat.indexOf(item);
+          const active = position === activeIndex;
+          return <div key={item.id} id={optionId(item)} role="option" aria-selected={active} data-active={active || undefined} className={styles.option}
+            onPointerMove={() => { if (!active) { keyboard.current = false; onHover(position); } }}
+            onMouseDown={event => event.preventDefault()}
+            onClick={() => onChoose(item)}>
+            {item.icon && <span className={styles.optionIcon} aria-hidden="true">{item.icon}</span>}
+            <span className={styles.optionText}>
+              <span className={styles.optionTitle}><Match text={item.title} query={query} /></span>
+              {item.meta && <span className={styles.optionMeta}>{item.meta}</span>}
+            </span>
+          </div>;
+        })}
+      </div>;
+    })}
   </div>;
 }
 
+/**
+ * Fork (MOTION.md): the expand is the point of this component, so it stays, as one CSS transition of width and corner radius
+ * (220ms ease-out) between the collapsed circle and the measured lane width; no spring. The placeholder and clear button fade;
+ * the results panel opens like a menu.
+ */
 export function ExpandingSearch({ label, items, suggestions = [], suggestionsLabel = "Recent", placeholder, onSelect, onExpandedChange, expandedWidth = 360, maxResults = 6, anchor = "end", emptyHint = "Try a shorter word or check the spelling.", className }: ExpandingSearchProps) {
   const id = useId();
-  const reduced = useReducedMotion() ?? false;
   const rootRef = useRef<HTMLDivElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -195,41 +134,23 @@ export function ExpandingSearch({ label, items, suggestions = [], suggestionsLab
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(-1);
   const open = useRef(false);
-  const size = useRef({ collapsed: FALLBACK_SIZE, expanded: expandedWidth });
-  const width = useMotionValue(FALLBACK_SIZE);
   /** True while the last highlight move came from the keyboard, so only keyboard moves scroll the list. */
   const keyboard = useRef(false);
 
-  // The corner radius follows the width: a circle while collapsed, the control radius once open. It rides the same spring, so the two never drift apart.
-  const syncShape = useCallback((value: number) => {
-    const { collapsed, expanded: full } = size.current;
-    shellRef.current?.style.setProperty("--es-open", String(Math.min(1, Math.max(0, (value - collapsed) / Math.max(1, full - collapsed)))));
-  }, []);
-  useMotionValueEvent(width, "change", syncShape);
-
-  // The field grows to its own limit or its container, whichever is smaller. Container resizes are followed at once; they are not the person's action.
+  // The field grows to its own limit or its container, whichever is smaller. The width lives in a CSS variable on the root.
   useLayoutEffect(() => {
     const root = rootRef.current, shell = shellRef.current;
     if (!root || !shell) return;
     const measure = () => {
-      const collapsed = shell.offsetHeight || FALLBACK_SIZE;
-      const full = Math.max(collapsed, Math.min(expandedWidth, root.clientWidth));
-      size.current = { collapsed, expanded: full };
-      root.style.setProperty("--es-width", `${full}px`);
-      const goal = open.current ? full : collapsed;
-      if (width.isAnimating()) animate(width, goal, motionTokens.spring.morph);
-      else width.jump(goal);
-      syncShape(width.get());
+      const collapsed = shell.offsetHeight;
+      root.style.setProperty("--es-width", `${Math.max(collapsed, Math.min(expandedWidth, root.clientWidth))}px`);
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(root);
     return () => observer.disconnect();
-  }, [expandedWidth, width, syncShape]);
-
-  // Opening grows on the morph spring with a hint of overshoot; folding back settles without one, so the circle never dips below its own size.
-  const morphTo = (goal: number) => { if (reduced) width.jump(goal); else animate(width, goal, goal >= width.get() ? motionTokens.spring.morph : motionTokens.spring.smooth); };
+  }, [expandedWidth]);
 
   // Focus moves inside the same click, so touch keyboards open; the field is inert until this flush makes it focusable.
   function expand() {
@@ -237,7 +158,6 @@ export function ExpandingSearch({ label, items, suggestions = [], suggestionsLab
     open.current = true;
     flushSync(() => { setExpanded(true); setFocused(true); });
     inputRef.current?.focus({ preventScroll: true });
-    morphTo(size.current.expanded);
     onExpandedChange?.(true);
   }
 
@@ -246,7 +166,6 @@ export function ExpandingSearch({ label, items, suggestions = [], suggestionsLab
     open.current = false;
     flushSync(() => { setExpanded(false); setFocused(false); setQuery(""); setActive(-1); });
     if (returnFocus) buttonRef.current?.focus({ preventScroll: true });
-    morphTo(size.current.collapsed);
     onExpandedChange?.(false);
   }
 
@@ -281,19 +200,15 @@ export function ExpandingSearch({ label, items, suggestions = [], suggestionsLab
     }
   }
 
-  const clearHidden = reduced ? { opacity: 0 } : { opacity: 0, scale: .6, filter: `blur(${motionTokens.blur.subtle}px)` };
-
   return <div ref={rootRef} className={[styles.root, className].filter(Boolean).join(" ")} data-anchor={anchor}>
-    <motion.div ref={shellRef} className={styles.shell} data-expanded={expanded || undefined} style={{ width }}>
+    <div ref={shellRef} className={styles.shell} data-expanded={expanded || undefined}>
       <button ref={buttonRef} type="button" className={styles.trigger} aria-label={label} hidden={expanded} onClick={expand} />
       <Search className={styles.icon} width={18} height={18} strokeWidth={1.75} aria-hidden="true" />
-      {/* The placeholder waits for the shape to start moving, then fades in; on close it leaves first. */}
-      <motion.input ref={inputRef} className={styles.input} type="text" role="combobox" inert={!expanded} value={query} placeholder={placeholder ?? label}
+      {/* The placeholder fades in just after the shape starts to widen; on close it leaves first. */}
+      <input ref={inputRef} className={styles.input} type="text" role="combobox" inert={!expanded} value={query} placeholder={placeholder ?? label}
         aria-label={label} aria-expanded={panelOpen} aria-controls={panelOpen && mode !== "empty" ? listboxId : undefined} aria-autocomplete="list"
         aria-activedescendant={panelOpen && activeItem ? optionId(activeItem) : undefined}
         autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search"
-        initial={false} animate={{ opacity: expanded ? 1 : 0 }}
-        transition={expanded ? { duration: reduced ? .15 : .2, ease: enter, delay: reduced ? 0 : .08 } : { duration: reduced ? .1 : .08, ease: standard }}
         onChange={event => { const next = event.target.value; setQuery(next); setActive(next.trim() ? 0 : -1); keyboard.current = false; }}
         onFocus={() => setFocused(true)}
         onBlur={() => {
@@ -303,32 +218,17 @@ export function ExpandingSearch({ label, items, suggestions = [], suggestionsLab
           if (open.current && !inputRef.current?.value.trim()) collapse(false);
         }}
         onKeyDown={handleKeyDown} />
-      <AnimatePresence initial={false}>
-        {expanded && query && <motion.button key="clear" type="button" tabIndex={-1} className={styles.clear} aria-label="Clear search"
-          onMouseDown={event => event.preventDefault()}
-          onClick={() => { setQuery(""); setActive(-1); inputRef.current?.focus({ preventScroll: true }); }}
-          initial={clearHidden} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-          exit={{ ...clearHidden, transition: { duration: reduced ? .1 : motionTokens.duration.instant, ease: standard } }}
-          transition={reduced ? { duration: .15 } : { ...motionTokens.spring.snappy, opacity: { duration: motionTokens.duration.fast }, filter: { duration: motionTokens.duration.fast } }}>
-          <X width={16} height={16} strokeWidth={1.75} aria-hidden="true" />
-        </motion.button>}
-      </AnimatePresence>
-    </motion.div>
-    <AnimatePresence>
-      {panelOpen && <Panel key="panel" width={width} reduced={reduced}>
-        <AnimatePresence mode="popLayout" initial={false}>
-            <motion.div key={mode} className={styles.view}
-              initial={reduced ? { opacity: 0 } : { opacity: 0, filter: `blur(${motionTokens.blur.subtle}px)` }}
-              animate={{ opacity: 1, filter: "blur(0px)" }}
-              exit={{ opacity: 0, transition: { duration: .1, ease: standard } }}
-              transition={{ duration: reduced ? .15 : motionTokens.duration.fast, ease: enter }}>
-              {mode === "empty"
-                ? <div className={styles.empty}><p className={styles.emptyTitle}>No results for “{trimmed}”</p><p className={styles.emptyHint}>{emptyHint}</p></div>
-                : <Listbox id={listboxId} label={mode === "suggestions" ? suggestionsLabel : `Results for ${trimmed}`} groups={groups} query={mode === "results" ? trimmed : ""} activeIndex={activeIndex} optionId={optionId} reduced={reduced} keyboard={keyboard} onHover={setActive} onChoose={choose} />}
-            </motion.div>
-        </AnimatePresence>
-      </Panel>}
-    </AnimatePresence>
+      {expanded && query && <button type="button" tabIndex={-1} className={styles.clear} aria-label="Clear search"
+        onMouseDown={event => event.preventDefault()}
+        onClick={() => { setQuery(""); setActive(-1); inputRef.current?.focus({ preventScroll: true }); }}>
+        <X width={16} height={16} strokeWidth={1.75} aria-hidden="true" />
+      </button>}
+    </div>
+    {panelOpen && <Panel>
+      {mode === "empty"
+        ? <div className={styles.empty}><p className={styles.emptyTitle}>No results for “{trimmed}”</p><p className={styles.emptyHint}>{emptyHint}</p></div>
+        : <Listbox id={listboxId} label={mode === "suggestions" ? suggestionsLabel : `Results for ${trimmed}`} groups={groups} query={mode === "results" ? trimmed : ""} activeIndex={activeIndex} optionId={optionId} keyboard={keyboard} onHover={setActive} onChoose={choose} />}
+    </Panel>}
     <span className={styles.srOnly} role="status" aria-live="polite">{announcement}</span>
   </div>;
 }

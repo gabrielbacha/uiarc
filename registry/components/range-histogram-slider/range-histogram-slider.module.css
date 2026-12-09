@@ -19,9 +19,10 @@
 /* While a thumb is held, a hairline rises from it through the chart to show exactly where the range cuts. */
 .guide { position: absolute; right: 0; bottom: 50%; width: 1px; height: calc(var(--histogram-height) + 50% + 2px); translate: 50% 0; background: color-mix(in oklab, var(--foreground) 40%, transparent); opacity: 0; transform: scaleY(.6); transform-origin: 50% 100%; transition: opacity var(--duration-fast) var(--ease-standard), transform var(--duration-standard) var(--ease-enter); }
 .guide[data-on] { opacity: 1; transform: none; }
-.thumb { position: absolute; top: 50%; right: 0; box-sizing: border-box; width: var(--histogram-thumb); height: var(--histogram-thumb); translate: 50% -50%; border: 0; border-radius: var(--radius-pill); background: var(--control-thumb); box-shadow: var(--control-thumb-shadow); pointer-events: auto; cursor: grab; }
+.thumb { position: absolute; top: 50%; right: 0; box-sizing: border-box; width: var(--histogram-thumb); height: var(--histogram-thumb); translate: 50% -50%; border: 0; border-radius: var(--radius-pill); background: var(--control-thumb); box-shadow: var(--control-thumb-shadow); pointer-events: auto; cursor: grab; transition: scale var(--duration-fast) var(--ease-out); }
+.thumb[data-active] { scale: 1.18; }
 .thumb::after { content: ""; position: absolute; inset: -11px; border-radius: inherit; }
 .root[data-dragging], .root[data-dragging] .control, .root[data-dragging] .thumb { cursor: grabbing; }
 .root[data-disabled] { opacity: .5; }
 .root[data-disabled] .control, .root[data-disabled] .thumb { cursor: not-allowed; }
-@media (prefers-reduced-motion: reduce) { .guide { transition: none; } .guide { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .guide, .thumb { transition: none; } .guide { transform: none; } }

@@ -261,7 +261,7 @@ export function RangeHistogramSlider({ label, data, value, defaultValue, onValue
         <div ref={trackRef} className={styles.track}><motion.div className={styles.fill} style={{ clipPath }} /></div>
         <div ref={thumbsRef} className={styles.thumbs}>
           {values.map((item, index) => <Thumb key={index} index={index} shown={thumbs[index]!.shown} value={item} text={formatValue(item)} low={lowOf(index, values)} high={highOf(index, values)} label={names[index]!}
-            active={lastActive === index} lifted={dragging === index} disabled={disabled} reduced={reduced} onKeyDown={event => onKeyDown(index, event)} />)}
+            active={lastActive === index} lifted={dragging === index} disabled={disabled} onKeyDown={event => onKeyDown(index, event)} />)}
         </div>
       </div>
     </div>
@@ -269,15 +269,16 @@ export function RangeHistogramSlider({ label, data, value, defaultValue, onValue
   </div>;
 }
 
-interface ThumbProps { index: number; shown: MotionValue<number>; value: number; text: string; low: number; high: number; label: string; active: boolean; lifted: boolean; disabled?: boolean; reduced: boolean; onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void; }
+interface ThumbProps { index: number; shown: MotionValue<number>; value: number; text: string; low: number; high: number; label: string; active: boolean; lifted: boolean; disabled?: boolean; onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void; }
 
 /** The thumb rides a layer as wide as the track, so a percentage transform places it without measuring. */
-function Thumb({ index, shown, value, text, low, high, label, active, lifted, disabled, reduced, onKeyDown }: ThumbProps) {
+function Thumb({ index, shown, value, text, low, high, label, active, lifted, disabled, onKeyDown }: ThumbProps) {
   const x = useTransform(shown, current => `${current - 100}%`);
   return <motion.div className={styles.layer} style={{ x, zIndex: active ? 2 : 1 }}>
     <span className={styles.guide} data-on={lifted || undefined} aria-hidden="true" />
-    <motion.div role="slider" data-thumb="" data-index={index} className={styles.thumb} tabIndex={disabled ? -1 : 0} aria-label={label} aria-valuemin={low} aria-valuemax={high} aria-valuenow={value} aria-valuetext={text} aria-orientation="horizontal" aria-disabled={disabled || undefined}
-      initial={false} animate={{ scale: lifted ? 1.18 : 1 }} transition={reduced ? { duration: 0 } : spring.snappy} onKeyDown={onKeyDown} />
+    {/* Fork (MOTION.md): the lift while dragged is a CSS scale. */}
+    <div role="slider" data-thumb="" data-index={index} data-active={lifted || undefined} className={styles.thumb} tabIndex={disabled ? -1 : 0} aria-label={label} aria-valuemin={low} aria-valuemax={high} aria-valuenow={value} aria-valuetext={text} aria-orientation="horizontal" aria-disabled={disabled || undefined}
+      onKeyDown={onKeyDown} />
   </motion.div>;
 }
 
