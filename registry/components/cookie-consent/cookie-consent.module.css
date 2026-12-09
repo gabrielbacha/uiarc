@@ -2,26 +2,26 @@
 .layer { position: fixed; z-index: 60; right: 16px; bottom: 16px; left: 16px; height: 0; pointer-events: none; font-family: var(--font-body); letter-spacing: var(--tracking-body); }
 .absolute { position: absolute; z-index: 5; }
 
-/* One surface whose position, size, and corner spring between the bar, the panel, and the reopen button. */
-.surface { position: absolute; bottom: 0; left: 0; overflow: hidden; background: var(--surface-raised); box-shadow: 0 0 0 1px var(--border), var(--shadow-floating); color: var(--foreground); pointer-events: auto; transform-origin: bottom center; will-change: transform, width, height; }
+/* Fork (MOTION.md): the bar, the panel and the reopen button are separate surfaces on the bottom edge. Each fades in with a
+   small rise when it appears and leaves at once; nothing morphs between them. */
+.surface { position: absolute; bottom: 0; left: 0; box-sizing: border-box; overflow: hidden; background: var(--surface-raised); box-shadow: 0 0 0 1px var(--border), var(--shadow-floating); color: var(--foreground); pointer-events: auto; animation: surface-in var(--duration-standard) var(--ease-out); }
+.surface[data-side="center"] { right: 0; margin-inline: auto; }
+.surface[data-side="right"] { right: 0; left: auto; }
+@keyframes surface-in { from { opacity: 0; translate: 0 8px; } }
 
-/* Faces sit on the bottom edge at their final width, so the surface grows upward into them. */
-.face { position: absolute; bottom: 0; left: 0; box-sizing: border-box; }
-.face[data-side="center"] { left: 50%; translate: -50% 0; }
-.face[data-side="right"] { right: 0; left: auto; }
-.face[inert] { pointer-events: none; }
-
-.bar { container-type: inline-size; padding: 10px 10px 10px 18px; }
+.bar { container-type: inline-size; width: min(100%, 660px); border-radius: 22px; padding: 10px 10px 10px 18px; }
 .barInner { display: flex; align-items: center; gap: var(--space-4); }
-.barInner[data-stack] { flex-direction: column; align-items: stretch; gap: var(--space-3); padding: 6px 0 0; }
 .message { flex: 1 1 auto; min-width: 0; margin: 0; color: var(--text-secondary); font-size: var(--text-sm); line-height: var(--leading-body); text-wrap: pretty; }
 .barActions { display: flex; flex: none; align-items: center; gap: 6px; }
-.barInner[data-stack] .barActions { display: grid; grid-template-columns: auto 1fr 1fr; }
-.barInner[data-stack] { padding-right: 8px; }
+/* A bar narrower than 560px stacks its message over the buttons (532px is that width less the bar's padding). */
+@container (width < 532px) {
+  .barInner { flex-direction: column; align-items: stretch; gap: var(--space-3); padding: 6px 8px 0 0; }
+  .barActions { display: grid; grid-template-columns: auto 1fr 1fr; }
+}
 
 .policy { padding: 0; border: 0; background: none; color: var(--foreground); cursor: pointer; font: inherit; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; transition: text-decoration-color var(--duration-fast) var(--ease-standard); }
 
-.panel { container-type: inline-size; display: grid; gap: var(--space-3); padding: 18px; }
+.panel { container-type: inline-size; display: grid; width: min(100%, 420px); gap: var(--space-3); border-radius: 26px; padding: 18px; }
 .panelHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-block: -4px -6px; }
 .title { margin: 0; font-size: var(--text-base); font-weight: 500; line-height: var(--leading-body); }
 .description { margin: 0; color: var(--text-secondary); font-size: var(--text-sm); line-height: var(--leading-body); text-wrap: pretty; }
@@ -40,7 +40,7 @@
 .panelActions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding-top: var(--space-2); border-top: 1px solid var(--border-subtle); }
 .save { grid-column: 1 / -1; }
 
-.chipFace { height: 44px; }
+.chipFace { width: 44px; height: 44px; border-radius: 22px; }
 .chip { display: grid; width: 44px; height: 44px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--foreground); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color var(--duration-fast) var(--ease-standard); }
 .chip:active { background: var(--surface-muted); }
 
@@ -54,8 +54,8 @@
 
 /* Below about 340px the three bar buttons no longer fit one row: refusing and accepting share it, and Customize takes the row under them. */
 @container (max-width: 300px) {
-  .barInner[data-stack] .barActions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .barInner[data-stack] .barActions > :first-child { grid-column: 1 / -1; order: 1; }
+  .barActions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .barActions > :first-child { grid-column: 1 / -1; order: 1; }
 }
 
 @container (min-width: 340px) {
@@ -65,4 +65,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .policy, .iconButton, .chip { transition: none; }
+  .surface { animation-name: surface-fade-in; }
 }
+@keyframes surface-fade-in { from { opacity: 0; } }

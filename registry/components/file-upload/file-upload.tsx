@@ -1,10 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import type { ChangeEvent, DragEvent, KeyboardEvent } from "react";
-import { AnimatePresence, animate, motion, useIsPresent, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform, type HTMLMotionProps, type MotionProps, type TargetAndTransition, type Transition } from "motion/react";
+import type { CSSProperties, ChangeEvent, DragEvent, KeyboardEvent } from "react";
 import { File, FileArchive, FileImage, FileText, RotateCw, UploadCloud, X } from "lucide-react";
-import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./file-upload.module.css";
 
 export type FileUploadItem = { id: string; file: File; error?: string };
@@ -24,15 +22,6 @@ export interface FileUploadProps {
 
 type Upload = { status: "uploading" | "done" | "failed"; progress: number };
 
-const enter: Transition = { duration: motionTokens.duration.standard, ease: [...motionTokens.ease.enter] };
-const exitFast: Transition = { duration: motionTokens.duration.fast, ease: [...motionTokens.ease.standard] };
-const instant: Transition = { duration: 0 };
-const textIn: TargetAndTransition = { opacity: 0, y: "0.3em", filter: `blur(${motionTokens.blur.soft}px)` };
-const textOut: TargetAndTransition = { opacity: 0, y: "-0.3em", filter: `blur(${motionTokens.blur.subtle}px)`, transition: exitFast };
-const iconIn: TargetAndTransition = { opacity: 0, scale: .6, filter: `blur(${motionTokens.blur.subtle}px)` };
-const shown: TargetAndTransition = { opacity: 1, y: "0em", scale: 1, filter: "blur(0px)" };
-const fadeOut: TargetAndTransition = { opacity: 0, transition: { duration: motionTokens.duration.instant } };
-
 function FileTypeIcon({ file }: { file: File }) {
   const props = { size: 16, strokeWidth: 1.8, "aria-hidden": true } as const;
   if (file.type.startsWith("image/")) return <FileImage {...props} />;
@@ -48,59 +37,37 @@ function formatSize(bytes: number) {
   return `${mb >= 10 ? Math.round(mb) : Number(mb.toFixed(1))} MB`;
 }
 
-/** Outgoing copies are hidden from assistive tech while they fade, so live text reads only the current message. */
-function Swap(props: HTMLMotionProps<"span">) {
-  const present = useIsPresent();
-  return <motion.span {...props} aria-hidden={present ? props["aria-hidden"] : true} />;
-}
-
-function FileRow({ item, upload, reduce, onRemove, onRetry, removeRef }: { item: FileUploadItem; upload?: Upload; reduce: boolean | null; onRemove: () => void; onRetry: () => void; removeRef: (node: HTMLButtonElement | null) => void }) {
+/**
+ * Fork (MOTION.md): the bar fills with a CSS transform transition and the percentage is plain text; labels and status
+ * change at once (no blur swap); rows and the bar appear and leave at once (rows fade in, no height spring); the ready
+ * check and the retry button pop in over 120ms.
+ */
+function FileRow({ item, upload, onRemove, onRetry, removeRef }: { item: FileUploadItem; upload?: Upload; onRemove: () => void; onRetry: () => void; removeRef: (node: HTMLButtonElement | null) => void }) {
   const status = upload?.status;
-  // A finished upload keeps its bar until the spring reaches the end, so 100% is seen before the label turns to Uploaded.
-  const [filled, setFilled] = useState(status !== "uploading");
-  const [seen, setSeen] = useState(status);
-  if (seen !== status) { setSeen(status); if (status === "uploading") setFilled(false); }
-  const shownStatus = status === "done" && !filled && !reduce ? "uploading" : status;
-  const phase = item.error ? "invalid" : shownStatus ?? "ready";
-  // One spring drives the bar and the counted percentage, so both always agree.
-  const progress = useMotionValue(upload?.progress ?? 0);
-  // The fill slides in from the left instead of scaling, so its rounded end keeps its shape at every value.
-  const x = useTransform(progress, latest => `${Math.min(Math.max(latest, 0), 100) - 100}%`);
-  const percent = useTransform(progress, latest => `${Math.round(Math.min(Math.max(latest, 0), 100))}%`);
-  const target = status === "done" ? 100 : upload?.progress ?? 0;
-  useEffect(() => {
-    // Every upload starts from an empty bar, even a retry that failed halfway.
-    if (reduce || (status === "uploading" && target === 0)) { progress.jump(target); return; }
-    const controls = animate(progress, target, { ...motionTokens.spring.smooth, onComplete: status === "done" ? () => setFilled(true) : undefined });
-    return () => controls.stop();
-  }, [status, target, progress, reduce]);
-  // The label turns as soon as the count reads 100%, without waiting out the spring's last fraction of a pixel.
-  useMotionValueEvent(progress, "change", latest => { if (status === "done" && latest >= 99.5) setFilled(true); });
-  const swap: MotionProps = { initial: reduce ? { opacity: 0 } : textIn, animate: shown, exit: reduce ? fadeOut : textOut, transition: reduce ? instant : enter };
+  const phase = item.error ? "invalid" : status ?? "ready";
+  const percent = Math.round(Math.min(Math.max(upload?.progress ?? 0, 0), 100));
   return <div className={styles.fileItem}>
     <span className={styles.fileIcon}><FileTypeIcon file={item.file} /></span>
     <span className={styles.fileCopy}>
       <strong title={item.file.name}>{item.file.name}</strong>
-      <span className={styles.meta}>{formatSize(item.file.size)}{shownStatus ? <><span className={styles.dot} aria-hidden="true">·</span><span className={styles.phase}><AnimatePresence mode="popLayout" initial={false}>
-        <Swap key={shownStatus} className={shownStatus === "failed" ? `${styles.phaseText} ${styles.error}` : styles.phaseText} {...swap}>{shownStatus === "uploading" ? <>Uploading <motion.span className={styles.percent}>{percent}</motion.span></> : shownStatus === "done" ? "Uploaded" : "Upload failed"}</Swap>
-      </AnimatePresence></span></> : null}</span>
+      <span className={styles.meta}>{formatSize(item.file.size)}{status ? <><span className={styles.dot} aria-hidden="true">·</span><span className={styles.phase}>
+        <span className={status === "failed" ? `${styles.phaseText} ${styles.error}` : styles.phaseText}>{status === "uploading" ? <>Uploading <span className={styles.percent}>{percent}%</span></> : status === "done" ? "Uploaded" : "Upload failed"}</span>
+      </span></> : null}</span>
       {item.error && <span className={styles.error}>{item.error}</span>}
-      {/* The bar fills on a spring, then folds away once the file lands. */}
-      <AnimatePresence initial={false}>{shownStatus === "uploading" && <motion.span key="bar" className={styles.barFrame} initial={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={reduce ? fadeOut : { height: 0, opacity: 0, transition: { height: { ...motionTokens.spring.smooth, delay: .24 }, opacity: { ...exitFast, delay: .24 } } }} transition={reduce ? instant : { height: motionTokens.spring.smooth, opacity: enter }}>
-        <span className={styles.bar}><motion.span className={styles.barFill} style={{ x }} /></span>
-      </motion.span>}</AnimatePresence>
+      {/* The fill slides in from the left instead of scaling, so its rounded end keeps its shape at every value. */}
+      {status === "uploading" && <span className={styles.barFrame}>
+        <span className={styles.bar}><span className={styles.barFill} style={{ "--progress-offset": `${percent - 100}%` } as CSSProperties} /></span>
+      </span>}
     </span>
     <span className={styles.statusSlot}>
-      <AnimatePresence mode="popLayout" initial={false}>
-        {(phase === "ready" || phase === "done") && <motion.span key="ready" className={styles.ready} initial={reduce ? { opacity: 0 } : { opacity: 0, scale: .8 }} animate={{ opacity: 1, scale: 1 }} exit={fadeOut} transition={reduce ? instant : motionTokens.spring.snappy}>
-          <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><motion.path d="M4 12.5l5 5L20 6.5" initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ ...enter, delay: .08 }} /></svg>
-          <span className={styles.srOnly}>{phase === "done" ? "Uploaded" : "Ready"}</span>
-        </motion.span>}
-        {/* The wrapper carries the entrance, so the button's own press scale never competes with it. */}
-        {phase === "failed" && <motion.span key="retry" className={styles.retrySlot} initial={reduce ? { opacity: 0 } : iconIn} animate={shown} exit={reduce ? fadeOut : { ...iconIn, transition: exitFast }} transition={reduce ? instant : motionTokens.spring.snappy}>
-          <button type="button" className={styles.retry} aria-label={`Retry ${item.file.name}`} onClick={onRetry}><RotateCw size={14} strokeWidth={1.8} aria-hidden="true" /></button>
-        </motion.span>}
-      </AnimatePresence>
+      {(phase === "ready" || phase === "done") && <span className={styles.ready}>
+        <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" /></svg>
+        <span className={styles.srOnly}>{phase === "done" ? "Uploaded" : "Ready"}</span>
+      </span>}
+      {/* The wrapper carries the entrance, so the button's own press scale never competes with it. */}
+      {phase === "failed" && <span className={styles.retrySlot}>
+        <button type="button" className={styles.retry} aria-label={`Retry ${item.file.name}`} onClick={onRetry}><RotateCw size={14} strokeWidth={1.8} aria-hidden="true" /></button>
+      </span>}
     </span>
     <button ref={removeRef} type="button" className={styles.remove} aria-label={`Remove ${item.file.name}`} onClick={onRemove}><X size={15} aria-hidden="true" /></button>
   </div>;
@@ -118,7 +85,6 @@ export function FileUpload({
   onUpload,
 }: FileUploadProps) {
   const inputId = useId();
-  const reduce = useReducedMotion();
   const inputRef = useRef<HTMLInputElement>(null);
   const dropzoneRef = useRef<HTMLDivElement>(null);
   const [internalFiles, setInternalFiles] = useState<FileUploadItem[]>([]);
@@ -230,7 +196,6 @@ export function FileUpload({
     }
   }
 
-  const height: Transition = reduce ? instant : { height: motionTokens.spring.smooth, opacity: enter };
   return <div className={styles.root}>
     <input ref={inputRef} id={inputId} className={styles.input} type="file" accept={accept} multiple={multiple} disabled={disabled} tabIndex={-1} aria-hidden="true" onChange={handleInput} />
     <div
@@ -249,21 +214,18 @@ export function FileUpload({
     >
       <span className={styles.uploadIcon}><UploadCloud size={20} strokeWidth={1.8} aria-hidden="true" /></span>
       {/* While a file hovers over the target the label says what releasing it will do. */}
-      <span className={styles.copy}><strong className={styles.label}><AnimatePresence mode="popLayout" initial={false}><Swap key={dragging ? "drop" : "idle"} className={styles.labelText} initial={reduce ? { opacity: 0 } : textIn} animate={shown} exit={reduce ? fadeOut : textOut} transition={reduce ? instant : enter}>{dragging ? `Drop to add ${multiple ? "files" : "a file"}` : label}</Swap></AnimatePresence></strong><span id={`${inputId}-description`}>{description}</span></span>
+      <span className={styles.copy}><strong className={styles.label}><span className={styles.labelText}>{dragging ? `Drop to add ${multiple ? "files" : "a file"}` : label}</span></strong><span id={`${inputId}-description`}>{description}</span></span>
       <span className={styles.browse}>Browse</span>
     </div>
-    {/* The live region stays mounted; its frame opens on the first message and each new message rises in. */}
-    <motion.div className={styles.statusFrame} initial={false} animate={{ height: status ? "auto" : 0 }} transition={height}>
-      <p className={styles.status} aria-live="polite" aria-atomic="true"><AnimatePresence mode="popLayout" initial={false}>{status ? <Swap key={status} className={styles.statusText} initial={reduce ? { opacity: 0 } : textIn} animate={shown} exit={reduce ? fadeOut : textOut} transition={reduce ? instant : enter}>{status}</Swap> : null}</AnimatePresence></p>
-    </motion.div>
-    {/* Rows open and close their own height, so the list closes the gap when a file is removed. */}
-    <motion.ul className={styles.fileList} aria-label="Selected files" aria-hidden={files.length === 0 ? true : undefined} initial={false} animate={{ paddingTop: files.length ? 6 : 0 }} transition={reduce ? instant : motionTokens.spring.smooth}>
-      <AnimatePresence initial={false}>
-        {files.map(item => <motion.li key={item.id} className={styles.fileRow} initial={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={reduce ? fadeOut : { height: 0, opacity: 0, transition: { height: motionTokens.spring.smooth, opacity: exitFast } }} transition={height}>
-          <FileRow item={item} upload={uploads[item.id]} reduce={reduce} onRemove={() => removeFile(item)} onRetry={() => startUpload(item)} removeRef={node => { if (node) removeRefs.current.set(item.id, node); else removeRefs.current.delete(item.id); }} />
-        </motion.li>)}
-      </AnimatePresence>
-    </motion.ul>
+    {/* The live region stays mounted and takes no space while it is empty. */}
+    <div className={styles.statusFrame}>
+      <p className={styles.status} aria-live="polite" aria-atomic="true">{status}</p>
+    </div>
+    <ul className={styles.fileList} aria-label="Selected files" aria-hidden={files.length === 0 ? true : undefined}>
+      {files.map(item => <li key={item.id} className={styles.fileRow}>
+        <FileRow item={item} upload={uploads[item.id]} onRemove={() => removeFile(item)} onRetry={() => startUpload(item)} removeRef={node => { if (node) removeRefs.current.set(item.id, node); else removeRefs.current.delete(item.id); }} />
+      </li>)}
+    </ul>
   </div>;
 }
 

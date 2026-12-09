@@ -16,23 +16,28 @@
 .head:focus-visible { --focus-outline-offset: 4px; }
 .head:focus:not(:focus-visible) { outline: none; }
 
-/* The ring sits behind the disc and grows out of it; the disc carries the state color and the glyph. */
+/* The ring sits behind the disc and pops in with the current step; the disc carries the state color and the glyph. */
 .marker { position: relative; display: grid; width: var(--marker); height: var(--marker); flex: none; place-items: center; }
-.ring { position: absolute; inset: calc(var(--halo) * -1); border-radius: var(--radius-pill); background: var(--accent-subtle); transition: background-color var(--duration-standard) var(--ease-standard); }
-.disc { position: relative; display: grid; width: 100%; height: 100%; place-items: center; border-radius: var(--radius-pill); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--text-muted); font-size: var(--text-xs); font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1; transition: background-color var(--duration-standard) var(--ease-standard), box-shadow var(--duration-standard) var(--ease-standard), color var(--duration-standard) var(--ease-standard), transform var(--duration-spring) var(--ease-spring); }
+.ring { position: absolute; inset: calc(var(--halo) * -1); border-radius: var(--radius-pill); background: var(--accent-subtle); transition: background-color var(--duration-standard) var(--ease-standard); animation: pop-in var(--duration-fast) var(--ease-out); }
+.disc { position: relative; display: grid; width: 100%; height: 100%; place-items: center; border-radius: var(--radius-pill); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--text-muted); font-size: var(--text-xs); font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1; transition: background-color var(--duration-standard) var(--ease-standard), box-shadow var(--duration-standard) var(--ease-standard), color var(--duration-standard) var(--ease-standard), scale var(--duration-fast) var(--ease-out); }
 .glyph { display: grid; grid-area: 1 / 1; place-items: center; }
 .icon { width: .875rem; height: .875rem; }
+.pop { animation: pop-in var(--duration-fast) var(--ease-out); }
+@keyframes pop-in { from { opacity: 0; scale: .6; } }
 .item[data-status="current"] .disc { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--foreground); }
 .item[data-status="complete"] .disc { background: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-foreground); }
 .item[data-status="error"] .disc { background: color-mix(in oklab, var(--danger) 10%, var(--surface)); box-shadow: inset 0 0 0 1.5px var(--danger); color: var(--danger); }
 .item[data-status="error"] .ring { background: color-mix(in oklab, var(--danger) 16%, transparent); }
 
-/* The track stays put; only the fill scales along it on a spring, from the step that was just finished. */
+/* The track stays put; only the fill scales along it. Fork (MOTION.md): a CSS transform transition (160ms), no spring or stagger. */
 .connector { position: absolute; overflow: hidden; border-radius: var(--radius-pill); background: var(--border); pointer-events: none; }
 .horizontal .connector { top: calc(var(--marker) / 2 - 1px); inset-inline: calc(var(--marker) + var(--halo) + var(--space-1)) calc(var(--halo) + var(--space-1)); height: 2px; }
 /* Both ends keep a clear gap from the markers, and from the current step's ring. */
 .vertical .connector { top: calc(var(--marker) + var(--halo) + 2px); bottom: calc(var(--halo) + 2px); inset-inline-start: calc(var(--marker) / 2 - 1px); width: 2px; }
-.fill { position: absolute; inset: 0; border-radius: inherit; background: var(--accent); }
+.fill { position: absolute; inset: 0; border-radius: inherit; background: var(--accent); transition: transform var(--duration-standard) var(--ease-out); }
+.horizontal .fill { transform: scaleX(0); }
+.vertical .fill { transform: scaleY(0); }
+.horizontal .fill[data-filled], .vertical .fill[data-filled] { transform: none; }
 .horizontal .fill { transform-origin: left center; }
 .horizontal .fill:dir(rtl) { transform-origin: right center; }
 .vertical .fill { transform-origin: center top; }
@@ -43,9 +48,6 @@
 .label { display: block; color: var(--text-muted); font-size: var(--text-sm); font-weight: 500; line-height: 1.25rem; overflow-wrap: break-word; transition: color var(--duration-standard) var(--ease-standard); }
 .item[data-status="complete"] .label { color: var(--text-secondary); }
 .item[data-status="current"] .label, .item[data-status="error"] .label { color: var(--foreground); }
-/* Changing text pops out of flow against this box while it leaves, so it must be the positioned parent. */
-.slot { display: block; }
-.slotInner { position: relative; display: block; }
 .description, .error { display: block; padding-top: 2px; font-size: var(--text-xs); font-weight: 400; line-height: var(--leading-body); overflow-wrap: break-word; }
 .description { color: var(--text-muted); }
 .error { color: var(--danger); }
@@ -58,7 +60,7 @@
   .item[data-status="complete"] .head[data-clickable]:hover .disc { background: var(--accent-strong); box-shadow: inset 0 0 0 1px var(--accent-strong); }
   .item[data-status="error"] .head[data-clickable]:hover .disc { background: color-mix(in oklab, var(--danger) 18%, var(--surface)); }
 }
-.head[data-clickable]:active .disc { transform: scale(.92); }
+.head[data-clickable]:active .disc { scale: .96; }
 
 .srOnly, .compact .text { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .compact.horizontal .caption { display: grid; }
@@ -69,6 +71,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .disc, .ring, .label { transition: none; }
-  .head[data-clickable]:active .disc { transform: none; }
+  .disc, .ring, .label, .fill { transition: none; }
+  .ring, .pop { animation: none; }
+  .head[data-clickable]:active .disc { scale: none; }
 }

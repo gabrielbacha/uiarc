@@ -1,21 +1,18 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
-import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
-import { motionTokens } from "@/lib/motion-tokens";
 import styles from "./stepper.module.css";
 
 export type StepperOrientation = "horizontal" | "vertical";
 export type StepperStatus = "complete" | "current" | "upcoming" | "error";
 
 export interface StepperStep {
-  /** Stable key, so each step keeps its own motion when the list changes. */
+  /** Stable key, so each step keeps its own state when the list changes. */
   id: string;
   label: string;
   /** A short hint under the label. */
   description?: string;
-  /** Marks the step as failed: the marker morphs into an alert and this message replaces the description. */
+  /** Marks the step as failed: the marker turns into an alert and this message replaces the description. */
   error?: string;
 }
 
@@ -45,90 +42,37 @@ export interface StepperProps {
 
 type GlyphKind = "number" | "check" | "error";
 
-const blur = (radius: number) => `blur(${radius}px)`;
-const still = { duration: 0 } as const;
-const leave = { duration: motionTokens.duration.fast, ease: [...motionTokens.ease.standard] } as const;
-const settle = { duration: motionTokens.duration.standard, ease: [...motionTokens.ease.enter] } as const;
-const textFrom = { opacity: 0, y: "0.3em", filter: blur(motionTokens.blur.soft) };
-const textRest = { opacity: 1, y: 0, filter: blur(0) };
-const textGone = { opacity: 0, y: "-0.3em", filter: blur(motionTokens.blur.subtle) };
-const glyphFrom = { opacity: 0, scale: .5, filter: blur(motionTokens.blur.subtle) };
-const glyphRest = { opacity: 1, scale: 1, filter: blur(0) };
-
-/** Text that rises in with a small blur when it changes. Its slot springs to the new height, so a message that wraps
- *  eases the steps below it down instead of pushing them; unrelated resizes (fonts, container width) follow exactly. */
-function SwapText({ text, className, reduced }: { text?: string; className?: string; reduced: boolean }) {
-  const inner = useRef<HTMLSpanElement>(null);
-  const armedUntil = useRef(0);
-  const height = useMotionValue<number | "auto">("auto");
-  useLayoutEffect(() => { armedUntil.current = performance.now() + 700; }, [text]);
-  useEffect(() => {
-    const node = inner.current, slot = node?.parentElement;
-    if (!node || !slot || typeof ResizeObserver === "undefined") return;
-    let measured = false;
-    const observer = new ResizeObserver(() => {
-      const next = node.offsetHeight;
-      if (!measured || reduced || performance.now() > armedUntil.current) { measured = true; height.jump(next); return; }
-      animate(height, next, motionTokens.spring.smooth);
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [height, reduced]);
-  return <motion.span className={styles.slot} style={{ height }}>
-    <span ref={inner} className={styles.slotInner}>
-      <AnimatePresence mode="popLayout" initial={false}>
-        {text ? <motion.span key={`${className}:${text}`} className={className} initial={textFrom} animate={textRest} exit={{ ...textGone, transition: reduced ? still : leave }} transition={reduced ? still : settle}>{text}</motion.span> : null}
-      </AnimatePresence>
-    </span>
-  </motion.span>;
+/** Fork (MOTION.md): text changes at once, with no blur rise or height spring. */
+function SwapText({ text, className }: { text?: string; className?: string }) {
+  return text ? <span className={className}>{text}</span> : null;
 }
 
-/** The number, check, and alert share one spot: the outgoing glyph shrinks away while the next one pops in and draws its stroke. */
-function Glyph({ kind, number, delay, reduced }: { kind: GlyphKind; number: number; delay: number; reduced: boolean }) {
-  const pop = reduced ? still : { scale: { ...motionTokens.spring.snappy, delay }, opacity: { duration: motionTokens.duration.fast, delay }, filter: { duration: motionTokens.duration.fast, delay } };
-  const exit = { ...glyphFrom, transition: reduced ? still : leave };
-  const draw = reduced ? still : { duration: motionTokens.duration.standard, ease: motionTokens.ease.enter, delay: delay + .04 };
-  if (kind === "number") return <motion.span className={styles.glyph} initial={glyphFrom} animate={glyphRest} exit={exit} transition={pop}>{number}</motion.span>;
-  return <motion.svg className={`${styles.glyph} ${styles.icon}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" initial={glyphFrom} animate={glyphRest} exit={exit} transition={pop}>
+/** The number, check, and alert share one spot; a new check or alert pops in over 120ms. */
+function Glyph({ kind, number }: { kind: GlyphKind; number: number }) {
+  if (kind === "number") return <span className={styles.glyph}>{number}</span>;
+  return <svg className={`${styles.glyph} ${styles.icon} ${styles.pop}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
     {kind === "check"
-      ? <motion.path d="M5.5 12.5l4.25 4.25L18.5 8" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={draw} />
+      ? <path d="M5.5 12.5l4.25 4.25L18.5 8" />
       : <>
-        <motion.path d="M12 6.75v6.5" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={draw} />
-        <motion.circle cx={12} cy={17.4} r={1.4} fill="currentColor" stroke="none" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={reduced ? still : { ...motionTokens.spring.snappy, delay: delay + .16 }} />
+        <path d="M12 6.75v6.5" />
+        <circle cx={12} cy={17.4} r={1.4} fill="currentColor" stroke="none" />
       </>}
-  </motion.svg>;
+  </svg>;
 }
 
-/** The ring grows out from behind the disc once progress arrives, so the eye lands on the new step after the connector fills. */
-function Marker({ number, kind, current, glyphDelay, ringDelay, reduced }: { number: number; kind: GlyphKind; current: boolean; glyphDelay: number; ringDelay: number; reduced: boolean }) {
+/** The ring around the current step pops in with it. */
+function Marker({ number, kind, current }: { number: number; kind: GlyphKind; current: boolean }) {
   return <span className={styles.marker} aria-hidden="true">
-    <AnimatePresence initial={false}>
-      {current ? <motion.span key="ring" className={styles.ring} initial={{ opacity: 0, scale: .6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: .6, transition: reduced ? still : leave }}
-        transition={reduced ? still : { scale: { ...motionTokens.spring.snappy, delay: ringDelay }, opacity: { duration: motionTokens.duration.fast, delay: ringDelay } }} /> : null}
-    </AnimatePresence>
-    <span className={styles.disc}>
-      <AnimatePresence initial={false}><Glyph key={kind} kind={kind} number={number} delay={glyphDelay} reduced={reduced} /></AnimatePresence>
-    </span>
+    {current ? <span className={styles.ring} /> : null}
+    <span className={styles.disc}><Glyph key={kind} kind={kind} number={number} /></span>
   </span>;
 }
 
 const statusText: Record<StepperStatus, string> = { complete: "Completed", current: "", upcoming: "Not started", error: "Error" };
 
 export function Stepper({ steps, current, orientation = "horizontal", onStepSelect, details = "all", compact = false, label = "Progress", completeLabel = "All steps complete", className }: StepperProps) {
-  const reduced = useReducedMotion() ?? false;
   const count = steps.length;
   const active = Math.min(Math.max(Math.round(current), 0), count);
-  // Remember where progress came from, so a jump across several steps fills or drains its connectors one after another.
-  const [travel, setTravel] = useState({ to: active, from: active });
-  if (travel.to !== active) setTravel({ to: active, from: travel.to });
-  const from = travel.from;
-  const gap = motionTokens.stagger.line;
-  const delayAt = (index: number) => {
-    if (reduced) return 0;
-    if (active > from) return index >= from && index < active ? (index - from) * gap : 0;
-    return index >= active && index < from ? (from - 1 - index) * gap : 0;
-  };
-  const ringDelay = reduced ? 0 : Math.max(0, Math.abs(active - from) - 1) * gap + .12;
   const interactive = Boolean(onStepSelect);
   const vertical = orientation === "vertical";
   const done = active >= count;
@@ -158,16 +102,16 @@ export function Stepper({ steps, current, orientation = "horizontal", onStepSele
         const detail = step.error ?? (details === "all" || isCurrent ? step.description : undefined);
         const kind: GlyphKind = step.error ? "error" : index < active ? "check" : "number";
         const content: ReactNode = <>
-          <Marker number={index + 1} kind={kind} current={isCurrent} glyphDelay={delayAt(index)} ringDelay={ringDelay} reduced={reduced} />
+          <Marker number={index + 1} kind={kind} current={isCurrent} />
           <span className={styles.text}>
             <span className={styles.label}>{step.label}</span>
             {statusText[status] ? <span className={styles.srOnly}>, {statusText[status]}</span> : null}
-            <SwapText text={detail} className={step.error ? styles.error : styles.description} reduced={reduced} />
+            <SwapText text={detail} className={step.error ? styles.error : styles.description} />
           </span>
         </>;
         return <li key={step.id} className={styles.item} data-status={status}>
           {index < count - 1 ? <span className={styles.connector} aria-hidden="true">
-            <motion.span key={orientation} className={styles.fill} initial={false} animate={vertical ? { scaleY: index < active ? 1 : 0 } : { scaleX: index < active ? 1 : 0 }} transition={reduced ? still : { ...motionTokens.spring.smooth, delay: delayAt(index) }} />
+            <span key={orientation} className={styles.fill} data-filled={index < active || undefined} />
           </span> : null}
           {interactive
             ? <button type="button" className={styles.head} data-clickable={clickable || undefined} data-reachable={index <= active || undefined} aria-current={isCurrent ? "step" : undefined} aria-disabled={clickable ? undefined : true} tabIndex={clickable ? undefined : -1} onClick={clickable ? () => onStepSelect?.(index) : undefined}>{content}</button>
@@ -176,8 +120,8 @@ export function Stepper({ steps, current, orientation = "horizontal", onStepSele
       })}
     </ol>
     {vertical ? null : <span className={styles.caption} aria-hidden="true">
-      <SwapText text={now?.label ?? completeLabel} className={styles.captionLabel} reduced={reduced} />
-      <SwapText text={now?.error ?? now?.description} className={now?.error ? styles.error : styles.description} reduced={reduced} />
+      <SwapText text={now?.label ?? completeLabel} className={styles.captionLabel} />
+      <SwapText text={now?.error ?? now?.description} className={now?.error ? styles.error : styles.description} />
     </span>}
     <span className={styles.srOnly} aria-live="polite">{now ? `Step ${active + 1} of ${count}: ${now.label}` : completeLabel}</span>
   </Root>;

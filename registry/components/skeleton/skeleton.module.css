@@ -6,6 +6,8 @@
 .line { width: 100%; height: var(--space-3); }
 .line:first-child { width: 48%; height: var(--space-4); }
 .line:last-child { width: 72%; }
-.frame { position: relative; display: flow-root; }
+/* Fork (MOTION.md): loaded content fades in; the box takes its new height at once. */
+.content { animation: content-in var(--duration-standard) var(--ease-out); }
+@keyframes content-in { from { opacity: 0; } }
 @keyframes skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .52; } }
 @media (prefers-reduced-motion: reduce) { .avatar, .line { animation: none; } }
