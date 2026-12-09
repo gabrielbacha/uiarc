@@ -199,7 +199,7 @@ export function BlogGrid({
               <h2 id={`${uid}-reader-title`} className={styles.readerTitle}>{reading.title}</h2>
               <Byline post={reading} />
             </motion.header>
-            {reading.image && <motion.div layoutId={reduced ? undefined : `${uid}-image-${reading.id}`} transition={morph} className={styles.readerImage} {...(reduced ? enterFade(true) : {})}>
+            {reading.image && <motion.div layoutId={reduced ? undefined : `${uid}-image-${reading.id}`} className={styles.readerImage} {...(reduced ? enterFade(true) : { transition: morph })}>
               <img className={styles.image} src={reading.image.src} alt={reading.image.alt} />
             </motion.div>}
             <motion.div className={styles.readerBody} initial={{ opacity: 0, y: reduced ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} transition={{ ...smooth, delay: reduced ? 0 : .12 }}>
