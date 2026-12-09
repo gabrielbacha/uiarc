@@ -135,4 +135,3 @@
   .feed *, .feed *::before, .feed *::after { transition-duration: 0ms !important; }
   .chip:active, .subscribeSubmit:active { transform: none; }
 }
-
