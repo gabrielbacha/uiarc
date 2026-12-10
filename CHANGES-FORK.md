@@ -2,6 +2,26 @@
 
 Changes from upstream Arc, newest at the top. The rules behind them are in `MOTION.md`.
 
+## Theming through tokens (2026-12-10)
+
+An app sets its whole look in one file (`arc-theme.css`, the arc skill's "Theme an app"), and every component follows it.
+With no settings the look is unchanged, apart from two scrims that differed by a few percent.
+
+- **Corners.** About 200 fixed px radii in 61 components and blocks now use tokens. Sizes equal to a token use it; the
+  rest are `calc(Npx * var(--radius-scale, 1))`, so each corner keeps its size. New: `--radius-scale` (multiplies every
+  radius), `--radius-xs` 6px, `--radius-sm` 8px, `--radius-md` 12px, `--radius-lg` 16px. `--radius-pill` scales too, so
+  0 squares the whole UI.
+- **Grey tint.** Every grey takes `--neutral-hue` and `--neutral-chroma` (default 0, so unchanged).
+- **Your own accent.** `data-accent="brand"` with `--brand: <colour>` works out every accent and control colour in both
+  themes with relative colour (the brand as it is where that is unsupported).
+- **Durations.** `--duration-hover` (80ms) replaces the fixed highlight durations in combobox, time-picker and
+  number-field (whose 60ms is now 80ms).
+- **Scrim.** `--scrim` for dialog, card, drawer, bottom-sheet, user-menu and site-header. Lighter dims mix it with
+  transparent at their old strength; bottom-sheet's dark dim moved from black at .52 to the scrim.
+- **code-block** syntax colours take `--code-string`, `--code-number` and the other roles, with the old values as defaults.
+- `npm run check` runs `scripts/check-tokens.mjs`: it fails on a fixed radius, or a fixed duration under 300ms, in a
+  component's CSS, unless the line ends in a `/* fixed: … */` reason.
+
 ## Fixes from the Tauri template (2026-12-10)
 
 The Tauri template used to re-apply 28 local edits to upstream Arc after each install. Judged against the fork, most

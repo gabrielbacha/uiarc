@@ -76,7 +76,7 @@ Components and pages use semantic roles only. Never the `--neutral-*` ramp, raw 
 
 ## Radii (concentric corners)
 
-`--radius-control` 14px (inputs, buttons), `--radius-panel` 20px (menus, nested panels), `--radius-surface` 24px (cards, large surfaces), `--radius-pill` (tags, status marks).
+`--radius-control` 14px (inputs, buttons), `--radius-panel` 20px (menus, nested panels), `--radius-surface` 24px (cards, large surfaces), `--radius-pill` (tags, status marks). Smaller parts inside them use `--radius-xs` 6px, `--radius-sm` 8px, `--radius-md` 12px and `--radius-lg` 16px. Every radius is multiplied by `--radius-scale` (default 1), so write corners with these tokens; a size between them is `calc(10px * var(--radius-scale, 1))`, never a bare px value.
 
 A nested corner is the outer radius minus the padding between them, so the curves stay parallel:
 
@@ -112,5 +112,5 @@ Clamp the result at a small positive value (`max(6px, calc(...))`) when padding 
 
 ## Themes and accents
 
-- Dark mode is `data-theme="dark"` on `<html>`; the accent is `data-accent` (`neutral`, `violet`, `blue`, `green`, `amber`, `orange`, `coral`, `rose`). Every token already has a dark value, so tokens alone make a screen work in both themes.
+- Dark mode is `data-theme="dark"` on `<html>`; the accent is `data-accent` (`neutral`, `violet`, `blue`, `green`, `amber`, `orange`, `coral`, `rose`), or `brand` with the app's own `--brand` colour. Every token already has a dark value, so tokens alone make a screen work in both themes. How an app sets its accent, grey tint, corners and fonts: SKILL.md, "Theme an app".
 - Check both themes and at least two accents (neutral and one saturated hue). A screen that only works in neutral is using the accent wrong.

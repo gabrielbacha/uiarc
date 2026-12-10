@@ -50,7 +50,7 @@
 /* 90 days never fit 90 fixed gaps in a narrow column, so dense bars carve their gap out of their own slot. */
 .bars[data-dense] { gap: 0; }
 .bars[data-dense] .bar { border-radius: 0; clip-path: inset(0 22% 0 22%); }
-.bar { flex: 1 1 0; height: 100%; border-radius: 1px; background: var(--soft); transform: scaleY(var(--h)); transform-origin: bottom; transition: background-color var(--duration-standard) var(--ease-standard); }
+.bar { flex: 1 1 0; height: 100%; border-radius: calc(1px * var(--radius-scale, 1)); background: var(--soft); transform: scaleY(var(--h)); transform-origin: bottom; transition: background-color var(--duration-standard) var(--ease-standard); }
 .bar[data-ink] { background: var(--ink); }
 
 .map { display: flex; }
@@ -124,7 +124,7 @@
 }
 
 .preview { display: grid; width: 100%; justify-items: center; gap: var(--space-4); }
-.frame { width: 100%; overflow: hidden; border: 1px solid var(--border); border-radius: 20px; background: var(--background); }
+.frame { width: 100%; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--background); }
 
 @media (prefers-reduced-motion: reduce) {
   .detail, .context { transition-duration: 0ms; }

@@ -38,7 +38,7 @@
   align-content: start;
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 22px;
+  border-radius: calc(22px * var(--radius-scale, 1));
   padding: 22px 22px 18px;
   background: var(--paper);
   box-shadow: var(--paper-shadow);
@@ -64,7 +64,7 @@
 .stack[data-compact] .subject { font-size: var(--text-xl); }
 .stories { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .story { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 44px; }
-.thumb { display: block; width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: var(--surface-muted); }
+.thumb { display: block; width: 44px; height: 44px; border-radius: calc(10px * var(--radius-scale, 1)); object-fit: cover; background: var(--surface-muted); }
 .storyTitle { display: -webkit-box; overflow: hidden; color: var(--text-secondary); font-size: var(--text-sm); line-height: var(--leading-body); -webkit-box-orient: vertical; -webkit-line-clamp: 2; text-wrap: pretty; }
 .minutes { color: var(--text-muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
@@ -94,7 +94,7 @@
 
 /* The pill: one field that holds the input and the button. */
 .form { container: signup / inline-size; display: grid; gap: var(--space-3); min-width: 0; }
-.pill { position: relative; display: flex; height: 58px; align-items: center; gap: 6px; border: 1px solid var(--border-strong); border-radius: 999px; padding: 5px 5px 5px 22px; background: var(--surface); transition: border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-standard) var(--ease-standard); }
+.pill { position: relative; display: flex; height: 58px; align-items: center; gap: 6px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); padding: 5px 5px 5px 22px; background: var(--surface); transition: border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-standard) var(--ease-standard); }
 @media (hover: hover) and (pointer: fine) { .pill:not([data-done]):hover { border-color: color-mix(in oklab, var(--foreground) 32%, var(--border-strong)); } }
 .pill:focus-within { border-color: var(--foreground); }
 .pill.pill[data-invalid] { border-color: var(--danger); }
@@ -103,7 +103,7 @@
 .input::placeholder { color: var(--text-muted); }
 .pill[data-done] .input { color: var(--text-secondary); }
 
-.submit { position: relative; display: inline-flex; height: 100%; min-height: 44px; flex: none; align-items: center; justify-content: center; border: 0; border-radius: 999px; padding: 0 20px; background: var(--foreground); color: var(--background); font: inherit; font-size: var(--text-sm); font-weight: 500; cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent; transition: background-color var(--duration-standard) var(--ease-standard), color var(--duration-standard) var(--ease-standard), scale var(--duration-fast) var(--ease-out); }
+.submit { position: relative; display: inline-flex; height: 100%; min-height: 44px; flex: none; align-items: center; justify-content: center; border: 0; border-radius: var(--radius-pill); padding: 0 20px; background: var(--foreground); color: var(--background); font: inherit; font-size: var(--text-sm); font-weight: 500; cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent; transition: background-color var(--duration-standard) var(--ease-standard), color var(--duration-standard) var(--ease-standard), scale var(--duration-fast) var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .submit[data-state="idle"]:hover, .submit[data-state="retry"]:hover { background: color-mix(in oklab, var(--foreground) 84%, var(--background)); } }
 .submit[data-state="idle"]:active, .submit[data-state="retry"]:active { scale: .97; }
 .submit[data-state="sending"] { cursor: progress; }
@@ -136,10 +136,10 @@
   .newsletter[data-variant="inline"] .inline { padding: var(--space-12) var(--space-4); gap: var(--space-10); }
   .description { font-size: var(--text-base); }
   .intro .form { margin-top: var(--space-8); }
-  .issue { border-radius: 20px; padding: 18px 18px 16px; }
+  .issue { border-radius: var(--radius-panel); padding: 18px 18px 16px; }
   .subject, .stack[data-compact] .subject { font-size: var(--text-xl); }
   .newsletter[data-variant="card"] { padding: var(--space-10) var(--space-4); }
-  .card { border-radius: 28px; }
+  .card { border-radius: calc(28px * var(--radius-scale, 1)); }
   .tray { height: 232px; padding: 16px 20px 0; }
   .cardBody { padding: var(--space-6); }
   .note { padding-left: 4px; }
@@ -159,7 +159,7 @@
 /* On narrow phones the field and the button separate and stack, both full width. */
 @container signup (max-width: 300px) {
   .pill { height: auto; flex-direction: column; align-items: stretch; gap: 8px; border: 0; padding: 0; background: none; }
-  .input { height: 52px; flex: none; border: 1px solid var(--border-strong); border-radius: 999px; padding: 0 20px; background: var(--surface); transition: border-color var(--duration-fast) var(--ease-standard), color var(--duration-standard) var(--ease-standard); }
+  .input { height: 52px; flex: none; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); padding: 0 20px; background: var(--surface); transition: border-color var(--duration-fast) var(--ease-standard), color var(--duration-standard) var(--ease-standard); }
   .input:focus { border-color: var(--foreground); }
   .pill.pill[data-invalid] .input { border-color: var(--danger); }
   .pill.pill[data-done] .input { border-color: color-mix(in oklab, var(--success) 45%, var(--border)); }
@@ -172,7 +172,7 @@
 .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-3) var(--space-6); }
 .simulate { display: inline-flex; align-items: center; gap: 10px; color: var(--text-secondary); font-size: var(--text-sm); }
 .simulate label { cursor: pointer; }
-.frame { width: 100%; overflow: hidden; border: 1px solid var(--border); border-radius: 20px; background: var(--background); }
+.frame { width: 100%; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--background); }
 .caption { margin: 0; color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-body); text-align: center; }
 
 @media (prefers-reduced-motion: reduce) {

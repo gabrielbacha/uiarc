@@ -41,7 +41,7 @@
 /* Channels: a tab list beside one detail surface for the chosen channel. */
 .channels { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); align-items: start; gap: var(--space-6); }
 .channelList { display: grid; gap: 2px; }
-.channel { position: relative; display: flex; align-items: center; gap: var(--space-3); border: 0; border-radius: 16px; padding: var(--space-3) var(--space-4); background: none; color: var(--foreground); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.channel { position: relative; display: flex; align-items: center; gap: var(--space-3); border: 0; border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); background: none; color: var(--foreground); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .channel[aria-selected="true"] { background: var(--surface-muted); }
 .channelIcon { display: flex; flex: none; color: var(--text-muted); transition: color var(--duration-fast) var(--ease-standard); }
 .channel[aria-selected="true"] .channelIcon { color: var(--accent); }
@@ -93,7 +93,7 @@
 }
 
 .preview { display: grid; width: 100%; justify-items: center; gap: var(--space-4); }
-.frame { width: 100%; overflow: hidden; border: 1px solid var(--border); border-radius: 20px; background: var(--background); }
+.frame { width: 100%; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--background); }
 .previewNote { min-height: 20px; margin: 0; color: var(--text-muted); font-size: var(--text-xs); }
 
 @media (prefers-reduced-motion: reduce) {

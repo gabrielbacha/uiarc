@@ -1,5 +1,5 @@
 /* The frame is the page: a fixed header over a scrolling body. Breakpoints follow the frame width, not the viewport. */
-.frame { --pad: 28px; position: relative; display: flex; width: min(100%, 980px); height: 640px; min-width: 0; flex-direction: column; margin-inline: auto; overflow: hidden; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--foreground); font-family: var(--font-body); font-size: var(--text-sm); letter-spacing: var(--tracking-body); line-height: var(--leading-body); container: page-header / inline-size; }
+.frame { --pad: 28px; position: relative; display: flex; width: min(100%, 980px); height: 640px; min-width: 0; flex-direction: column; margin-inline: auto; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); color: var(--foreground); font-family: var(--font-body); font-size: var(--text-sm); letter-spacing: var(--tracking-body); line-height: var(--leading-body); container: page-header / inline-size; }
 
 .header { position: relative; z-index: 1; flex: none; padding: 16px var(--pad) 0; background: var(--surface); box-shadow: inset 0 -1px 0 var(--border); }
 .bar { display: grid; min-height: var(--control-height-sm); grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; }
@@ -11,10 +11,10 @@
 .crumbs li { display: inline-flex; flex: none; align-items: center; gap: 6px; color: var(--text-muted); white-space: nowrap; }
 .crumbs li:last-child { flex: 0 1 auto; min-width: 0; }
 .crumbs li > svg { flex: none; color: var(--border-strong); }
-.crumb { margin: 0; border: 0; border-radius: 8px; padding: 4px 2px; background: none; color: var(--text-muted); font: inherit; letter-spacing: inherit; cursor: pointer; transition: color var(--duration-fast) var(--ease-standard); }
+.crumb { margin: 0; border: 0; border-radius: var(--radius-sm); padding: 4px 2px; background: none; color: var(--text-muted); font: inherit; letter-spacing: inherit; cursor: pointer; transition: color var(--duration-fast) var(--ease-standard); }
 .current { display: block; min-width: 0; overflow: hidden; color: var(--text-secondary); text-overflow: ellipsis; }
 
-.compact { display: inline-flex; max-width: calc(100% + 8px); justify-self: start; align-items: center; gap: 10px; margin-left: -8px; border: 0; border-radius: 8px; padding: 5px 8px; background: transparent; color: var(--foreground); font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-standard); }
+.compact { display: inline-flex; max-width: calc(100% + 8px); justify-self: start; align-items: center; gap: 10px; margin-left: -8px; border: 0; border-radius: var(--radius-sm); padding: 5px 8px; background: transparent; color: var(--foreground); font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-standard); }
 .compactTitle { min-width: 0; overflow: hidden; font-size: var(--text-base); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .compactBadge { flex: none; }
 .frame:not([data-condensed]) .compact, .frame[data-condensed] .crumbs { visibility: hidden; }
@@ -43,13 +43,13 @@
 .tabs { position: relative; display: flex; gap: 2px; margin: 2px calc(var(--pad) * -1) 0; padding: 0 calc(var(--pad) - 10px); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .tab { position: relative; display: inline-flex; height: 44px; flex: none; align-items: center; gap: 6px; border: 0; padding: 0 10px; background: none; color: var(--text-secondary); font: inherit; font-weight: 500; letter-spacing: inherit; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--duration-fast) var(--ease-standard); }
-.tab::before { position: absolute; inset: 8px 0; border-radius: 8px; background: color-mix(in oklab, var(--foreground) 4.5%, transparent); content: ""; opacity: 0; transition: opacity var(--duration-fast) var(--ease-standard); }
+.tab::before { position: absolute; inset: 8px 0; border-radius: var(--radius-sm); background: color-mix(in oklab, var(--foreground) 4.5%, transparent); content: ""; opacity: 0; transition: opacity var(--duration-fast) var(--ease-standard); }
 .tab[data-state="active"] { color: var(--foreground); }
 .tabLabel, .count { position: relative; }
 .count { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .tab[data-state="active"] .count { color: var(--text-secondary); }
 /* Fork (MOTION.md): one indicator for the list, placed from the measured active tab; it moves with a 160ms CSS transform. */
-.indicator { position: absolute; bottom: 0; left: 0; width: 1px; height: 2px; border-radius: 2px 2px 0 0; background: var(--accent); transform-origin: 0 50%; translate: var(--tab-x, 0) 0; scale: var(--tab-w, 0) 1; pointer-events: none; }
+.indicator { position: absolute; bottom: 0; left: 0; width: 1px; height: 2px; border-radius: calc(2px * var(--radius-scale, 1)) calc(2px * var(--radius-scale, 1)) 0 0; background: var(--accent); transform-origin: 0 50%; translate: var(--tab-x, 0) 0; scale: var(--tab-w, 0) 1; pointer-events: none; }
 .indicator[data-ready] { transition: translate var(--duration-standard) var(--ease-out), scale var(--duration-standard) var(--ease-out); }
 
 .scroller { position: relative; flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 28px var(--pad) 84px; scrollbar-color: var(--border-strong) transparent; scrollbar-width: thin; }
@@ -84,7 +84,7 @@
 .issue[data-closing] .issueTitle { color: var(--text-muted); text-decoration-color: currentColor; }
 .issueLabel { color: var(--text-muted); font-size: var(--text-xs); }
 /* A new row arrives lit and fades back to the page when it stops being fresh, so it is easy to find without a lasting marker. */
-.issueInner::before, .updateInner::before { position: absolute; z-index: -1; inset: 3px 0; border-radius: 10px; background: color-mix(in oklab, var(--foreground) 6%, transparent); content: ""; opacity: 0; transition: opacity var(--duration-considered) var(--ease-out); }
+.issueInner::before, .updateInner::before { position: absolute; z-index: -1; inset: 3px 0; border-radius: calc(10px * var(--radius-scale, 1)); background: color-mix(in oklab, var(--foreground) 6%, transparent); content: ""; opacity: 0; transition: opacity var(--duration-considered) var(--ease-out); }
 .issue[data-fresh] .issueInner::before, .update[data-fresh] .updateInner::before { opacity: 1; }
 
 .updateInner { position: relative; isolation: isolate; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; margin-inline: -10px; padding: 18px 10px; }
@@ -157,7 +157,7 @@
   .actions .create { width: var(--control-height-sm); padding-inline: 0; }
 }
 /* On a phone the frame is the screen, so it takes most of it rather than stopping short with the body cut mid list. */
-@media (max-width: 560px) { .frame { height: clamp(560px, calc(100svh - 48px), 760px); border-radius: 14px; } }
+@media (max-width: 560px) { .frame { height: clamp(560px, calc(100svh - 48px), 760px); border-radius: var(--radius-control); } }
 
 @media (prefers-reduced-motion: reduce) {
   .crumb, .compact, .tab, .tab::before, .check, .issueTitle, .indicator[data-ready] { transition: none; }

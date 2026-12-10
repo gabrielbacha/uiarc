@@ -65,7 +65,7 @@
 }
 
 .preview { display: grid; width: 100%; justify-items: center; gap: var(--space-4); }
-.frame { width: 100%; overflow: hidden; border: 1px solid var(--border); border-radius: 20px; background: var(--background); }
+.frame { width: 100%; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--background); }
 .frameBody { overflow: hidden; }
 .fadeIn { animation: fade-in var(--duration-standard) var(--ease-out); }
 @keyframes fade-in { from { opacity: 0; } }

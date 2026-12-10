@@ -37,10 +37,35 @@ This needs `{ "registries": { "@gbarc": "https://raw.githubusercontent.com/gabri
 2. Never edit a file under the app's `components/arc/` folder. A reimport replaces it without warning, and the edit is lost.
 3. Put each change where it belongs:
    - Better for every app (motion, performance, accessibility, a bug): change the fork (https://github.com/gabrielbacha/uiarc; its `AGENTS.md` says how), then reimport.
-   - Only this app's look: set a token in the app's own CSS, never in `foundation.css`. If no token reaches it, add one to the fork whose fallback keeps the current look, then set it in the app. Tokens the fork added for this: `--field-border` (text field edge, default `--border-strong`), `--control-selected` (chosen segment fill, default `--surface`), `--button-busy-delay` (how long a button waits before its spinner shows, default 150ms).
+   - Only this app's look: set a token in the app's `arc-theme.css` (see **Theme an app** below), never in `foundation.css`. If no token reaches it, add one to the fork whose fallback keeps the current look, then set it in the app.
    - Only this app's behaviour: a wrapper component in the app's own folder that imports the Arc one.
 4. To update an app: `pnpm dlx shadcn@latest add @gbarc/<every installed item> @gbarc/arc-foundation --overwrite --yes`, review `git diff`, run the app's checks, commit.
 5. An app that needs a patch script for Arc files is breaking rule 2: move the change into the fork.
+
+**Theme an app.** An app's whole look lives in one file, `src/styles/arc-theme.css`: plain `:root` rules, not in a layer, imported after `foundation.css`. Every Arc component reads these tokens, and the fork's `npm run check` fails when a component uses a fixed corner or duration, so a value set here reaches all of them. Next.js apps can build the file in the playground's theme page (`/playground/theme` in next-gbarc) and copy it.
+
+| To change | Set | Default |
+|---|---|---|
+| Accent colour | a preset on `<html>`: `data-accent="violet"` (also `neutral`, `blue`, `green`, `amber`, `orange`, `coral`, `rose`); or your own: `data-accent="brand"` and `--brand: <colour>`, and every accent and control colour follows in both themes | `neutral` |
+| Grey tint | `--neutral-hue` (0–360) and `--neutral-chroma` (0 to about .02; .006–.012 reads as warm or cool) | 0, 0 |
+| Corners | `--radius-scale`: 0 squares everything, 1.5 rounds it. The tokens are `--radius-xs` 6, `-sm` 8, `-md` 12, `-lg` 16, `-control` 14, `-panel` 20, `-surface` 24px, and `-pill`, all times the scale | 1 |
+| Size and spacing | `data-arc-density="comfortable"` on `<html>` (or any element) for larger type, controls, radii and spacing | compact |
+| Fonts | `--font-body`, `--font-display` | Inter, Geist |
+| Dark mode | `data-theme="dark"` on `<html>` | light |
+| Modal dim | `--scrim` | `oklch(10% 0 0 / .5)` |
+| Single components | `--field-border` (text field edge, default `--border-strong`), `--control-selected` (chosen segment, default `--surface`), `--button-busy-delay` (wait before a button's spinner, 150ms), `--code-string`, `--code-number`, `--code-keyword`, `--code-type`, `--code-function`, `--code-property`, `--code-tag` (code-block syntax colours), `--focus-outline`, `--focus-outline-width`, `--focus-outline-offset` | as Arc |
+
+```css
+/* src/styles/arc-theme.css, with <html data-accent="brand"> */
+:root {
+  --brand: #0d9488;
+  --neutral-hue: 200; --neutral-chroma: .008;
+  --radius-scale: .75;
+  --font-body: "Inter Variable", sans-serif;
+}
+```
+
+Any other token in `foundation.css` can be set the same way (for one theme only, under `:root[data-theme="dark"]`). Motion is not themed: durations and easing are the fork's decision for every app (`MOTION.md`).
 
 **Wire.** Copy the import line from the item's usage example (a few use a default export, such as `segmented-control`). Selection components take `value` and `onValueChange`; pickers and editors (`date-picker`, `calendar`, `time-picker`) take `value` and `onChange`. When a callback is typed `void | Promise<…>`, return the promise: the item shows its own pending, success, and error states.
 

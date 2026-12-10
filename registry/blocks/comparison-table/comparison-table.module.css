@@ -29,7 +29,7 @@
 .headRow { border-bottom: 1px solid var(--border); }
 .headFeature { min-height: 84px; }
 .headCell { position: relative; display: grid; min-height: 84px; align-items: end; justify-items: center; overflow: hidden; padding: var(--space-4) var(--space-2) var(--space-4); text-align: center; }
-.headCell[data-own] { border-radius: 20px 20px 0 0; background: var(--band); }
+.headCell[data-own] { border-radius: var(--radius-panel) var(--radius-panel) 0 0; background: var(--band); }
 .headText { display: grid; gap: 2px; }
 .headName { font-size: var(--text-base); font-weight: 500; line-height: var(--leading-body); }
 .headCell[data-own] .headName { color: var(--accent-strong); }
@@ -64,7 +64,7 @@
 
 .footRow > * { padding-top: var(--space-5); }
 .footCell { display: grid; place-items: center; padding-bottom: var(--space-5); }
-.footCell[data-own] { border-radius: 0 0 20px 20px; background: var(--band); }
+.footCell[data-own] { border-radius: 0 0 var(--radius-panel) var(--radius-panel); background: var(--band); }
 .legend { display: flex; flex-wrap: wrap; align-content: start; gap: var(--space-2) var(--space-4); padding-right: var(--space-4); color: var(--text-muted); font-size: var(--text-xs); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend .check path { stroke-width: 2.2; }

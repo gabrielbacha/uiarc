@@ -21,10 +21,11 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "check:registry": "node scripts/check-registry.mjs",
-    "check": "npm run typecheck && npm run lint && npm run check:motion && npm run check:registry && npm run check:built",
+    "check": "npm run typecheck && npm run lint && npm run check:motion && npm run check:tokens && npm run check:registry && npm run check:built",
     "build:registry": "node scripts/build-registry.mjs",
     "check:built": "node scripts/build-registry.mjs --check",
-    "check:motion": "node scripts/check-motion.mjs"
+    "check:motion": "node scripts/check-motion.mjs",
+    "check:tokens": "node scripts/check-tokens.mjs"
   },
   "devDependencies": {
     "@radix-ui/react-accordion": "^1.2.20",
