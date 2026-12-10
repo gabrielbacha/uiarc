@@ -60,7 +60,8 @@ bring them back: remove them again. Linux only, with `timeout-minutes` and `conc
 
 Repos that install from `@gbarc` (check them after a change that could break a prop or a class):
 
-- `~/HQ/Coding/_Templates/SaaS/next-gbarc` (Tailwind bridge in `src/styles/theme.css`)
+- `~/HQ/Coding/_Templates/SaaS/next-gbarc` (Tailwind bridge in `src/styles/theme.css`). Has every free item and the
+  playground: live demos of all of them at `/playground` in `pnpm dev`. To see a change before pushing it, serve this
+  repo's `public/r` (`python3 -m http.server 8765` in it), point `@gbarc` in next-gbarc's `components.json` at
+  `http://localhost:8765/{name}.json`, reinstall, and restore the URL before committing; when you add or rename an item, add its demo in `src/app/playground/`.
 - `~/HQ/Coding/_Templates/Tauri-React-Boilerplate` (CSS modules, no Tailwind; app tokens in `src/styles/arc-overrides.css`)
-- `~/HQ/Coding/__Workdesk-CODING/arc-site` (playground and `/compare`; syncs from this repo's local `public/r` with its
-  `scripts/arc-sync.mjs`, so it can show a change before it is pushed)
