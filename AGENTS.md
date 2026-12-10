@@ -64,4 +64,4 @@ Repos that install from `@gbarc` (check them after a change that could break a p
   playground: live demos of all of them at `/playground` in `pnpm dev`. To see a change before pushing it, serve this
   repo's `public/r` (`python3 -m http.server 8765` in it), point `@gbarc` in next-gbarc's `components.json` at
   `http://localhost:8765/{name}.json`, reinstall, and restore the URL before committing; when you add or rename an item, add its demo in `src/app/playground/`.
-- `Tauri-React-Boilerplate` (CSS modules, no Tailwind; app tokens in `src/styles/arc-overrides.css`)
+- `Tauri-React-Boilerplate` (CSS modules, no Tailwind; app tokens in `src/styles/arc-theme.css`). **On hold since 2026-12-10: do not reimport into it or change it until Gabriel says so.**
