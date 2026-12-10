@@ -19,8 +19,7 @@
 <p align="center">
   <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-111111?style=flat-square"></a>
   <a href="https://uiarc.dev/docs/installation"><img alt="shadcn registry: @uiarc" src="https://img.shields.io/badge/shadcn%20registry-%40uiarc-111111?style=flat-square"></a>
-  <a href="https://github.com/kuratlielia/arc-library/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/kuratlielia/arc-library/ci.yml?branch=main&style=flat-square&label=CI"></a>
-  <img alt="121 components" src="https://img.shields.io/badge/components-121-7747ff?style=flat-square">
+  <img alt="123 components" src="https://img.shields.io/badge/components-123-7747ff?style=flat-square">
   <img alt="22 blocks" src="https://img.shields.io/badge/blocks-22-7747ff?style=flat-square">
   <img alt="React 19" src="https://img.shields.io/badge/React-19-111111?style=flat-square">
 </p>
@@ -37,7 +36,7 @@
   <a href="https://uiarc.dev/pro"><b>Pro</b></a>
 </p>
 
-Arc is a library of React components and blocks with motion built in. Every item is plain source you own: CSS modules on a small set of design tokens, [Motion](https://motion.dev) for animation, keyboard support, and a reduced motion path for every animation. Install anything with the shadcn CLI or copy the files by hand. It works in Next.js and Vite, with or without Tailwind. This repository holds the free, open source part: **121 components and 22 blocks**, plus the design and motion tokens they share. Every one of them has a live preview at [uiarc.dev](https://uiarc.dev).
+Arc is a library of React components and blocks with motion built in. Every item is plain source you own: CSS modules on a small set of design tokens, [Motion](https://motion.dev) for animation, keyboard support, and a reduced motion path for every animation. Install anything with the shadcn CLI or copy the files by hand. It works in Next.js and Vite, with or without Tailwind. This repository holds the free, open source part: **123 components and 22 blocks**, plus the design and motion tokens they share. Every one of them has a live preview at [uiarc.dev](https://uiarc.dev).
 
 ## Showcase
 
@@ -271,7 +270,7 @@ More in the [theming docs](https://uiarc.dev/docs/theming) and [motion docs](htt
 
 ## Components
 
-121 free components, grouped as on the site. Click a name for the live preview and docs.
+123 free components, grouped as on the site. Click a name for the live preview and docs.
 
 [Actions](#actions) (20) · [Inputs](#inputs) (39) · [Disclosure](#disclosure) (14) · [Feedback](#feedback) (11) · [Data](#data) (32) · [Text](#text) (4) · [Special](#special) (1)
 
@@ -306,6 +305,7 @@ More in the [theming docs](https://uiarc.dev/docs/theming) and [motion docs](htt
 | --- | --- | --- |
 | [Dropdown menu](https://uiarc.dev/components/dropdown-menu) | A focused list of actions anchored to a trigger. | `npx shadcn@latest add @uiarc/dropdown-menu` |
 | [Context menu](https://uiarc.dev/components/context-menu) | Secondary actions kept close to the selected object. | `npx shadcn@latest add @uiarc/context-menu` |
+| [Wave text](https://uiarc.dev/components/wave-text) | Letters ride a springy travelling wave on hover or in view, with wave, bounce, and scatter variants. | `npx shadcn@latest add @uiarc/wave-text` |
 | [User menu](https://uiarc.dev/components/user-menu) | Your account, settings, theme, and sign out behind the avatar. Opens as a bottom sheet on phones. | `npx shadcn@latest add @uiarc/user-menu` |
 
 **Theme**
@@ -456,6 +456,7 @@ More in the [theming docs](https://uiarc.dev/docs/theming) and [motion docs](htt
 | [Avatar](https://uiarc.dev/components/avatar) | A compact identity marker for people and accounts. | `npx shadcn@latest add @uiarc/avatar` |
 | [Avatar group](https://uiarc.dev/components/avatar-group) | Show a team or set of contributors in a small space. | `npx shadcn@latest add @uiarc/avatar-group` |
 | [Badge](https://uiarc.dev/components/badge) | A small label for status, category, or metadata. | `npx shadcn@latest add @uiarc/badge` |
+| [Kbd](https://uiarc.dev/components/kbd) | Keyboard keys and shortcuts drawn as crisp key caps, ⌘ or Ctrl by platform, that press down in sync when the shortcut is used. | `npx shadcn@latest add @uiarc/kbd` |
 
 **Cards**
 
