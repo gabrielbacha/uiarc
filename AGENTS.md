@@ -51,3 +51,14 @@ bring them back: remove them again. Linux only, with `timeout-minutes` and `conc
 
 - Free components only. Never add Arc Pro components or reconstruct them.
 - Pushing `main` publishes the registry to every project that installs from it. Run `npm run check` first.
+- Apps never edit their copies of Arc files; a fix for every app is made here and reimported. The rules for apps are in
+  `skills/arc/SKILL.md` ("Change and update").
+- A look that only one app wants becomes a token with a fallback that keeps the current look (`var(--field-border,
+  var(--border-strong))`), never a fork-wide change. List new tokens in that skill section.
+
+## Consumers
+
+Templates that install from `@gbarc` (check them after a change that could break a prop or a class):
+
+- `~/HQ/Coding/_Templates/SaaS/next-gbarc` (Tailwind bridge in `src/styles/theme.css`)
+- `~/HQ/Coding/_Templates/Tauri-React-Boilerplate` (CSS modules, no Tailwind; app tokens in `src/styles/arc-overrides.css`)

@@ -30,6 +30,10 @@ animation.
   `--radix-accordion-content-height`). Never spring `height: auto` in JavaScript.
 - No animated `filter` or `backdrop-filter`. Overlays get a plain dim backdrop.
 - List transition properties. Never `transition: all`.
+- Never animate a width, or a CSS variable on a large container such as the app shell: WebKit (Safari, Tauri on macOS)
+  lays out and repaints the whole page on every frame. Move the element with `transform` and let its space open in one step.
+- No `AnimatePresence mode="popLayout"` outside the effects components: Motion adds a `<style>` block on every exit, which
+  makes WebKit restyle the whole window.
 
 ## 3. Timing
 

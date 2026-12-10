@@ -31,6 +31,17 @@ npx shadcn@latest add @gbarc/button @gbarc/input @gbarc/switch @gbarc/arc-founda
 
 This needs `{ "registries": { "@gbarc": "https://raw.githubusercontent.com/gabrielbacha/uiarc/main/public/r/{name}.json" } }` in `components.json`. Include `@gbarc/arc-foundation` when you install or update: no fork component pulls it in by itself. Once per project: `import "@/components/arc/foundation.css";` in the root layout (Arc installs into an `arc/` folder under the `components` alias from `components.json`, for example `src/components/arc/`, and its files import each other with relative paths, so no `tsconfig.json` change is needed), and load Geist and Inter as `--font-geist` and `--font-inter`.
 
+**Change and update.** The fork is the one source of every Arc file in every app. A change made once in the fork reaches each app when that app reimports the component, so nobody makes the same edit twice:
+
+1. Install only from `@gbarc`. Never from upstream `@uiarc` (it brings the heavy motion back), never Pro.
+2. Never edit a file under the app's `components/arc/` folder. A reimport replaces it without warning, and the edit is lost.
+3. Put each change where it belongs:
+   - Better for every app (motion, performance, accessibility, a bug): change the fork (https://github.com/gabrielbacha/uiarc; its `AGENTS.md` says how), then reimport.
+   - Only this app's look: set a token in the app's own CSS, never in `foundation.css`. If no token reaches it, add one to the fork whose fallback keeps the current look, then set it in the app. Tokens the fork added for this: `--field-border` (text field edge, default `--border-strong`), `--control-selected` (chosen segment fill, default `--surface`), `--button-busy-delay` (how long a button waits before its spinner shows, default 150ms).
+   - Only this app's behaviour: a wrapper component in the app's own folder that imports the Arc one.
+4. To update an app: `pnpm dlx shadcn@latest add @gbarc/<every installed item> @gbarc/arc-foundation --overwrite --yes`, review `git diff`, run the app's checks, commit.
+5. An app that needs a patch script for Arc files is breaking rule 2: move the change into the fork.
+
 **Wire.** Copy the import line from the item's usage example (a few use a default export, such as `segmented-control`). Selection components take `value` and `onValueChange`; pickers and editors (`date-picker`, `calendar`, `time-picker`) take `value` and `onChange`. When a callback is typed `void | Promise<…>`, return the promise: the item shows its own pending, success, and error states.
 
 ## Core principles
