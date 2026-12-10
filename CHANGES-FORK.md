@@ -2,6 +2,22 @@
 
 Changes from upstream Arc, newest at the top. The rules behind them are in `MOTION.md`.
 
+## Fixes from the Tauri template (2026-12-10)
+
+The Tauri template used to re-apply 28 local edits to upstream Arc after each install. Judged against the fork, most
+were already solved here (menus open at once, the dialog's .98 entrance, the sortable table no longer tracks its width
+in state, the switch gets the foundation's keyboard outline) or did nothing (a passive scroll listener). Taken in:
+
+- **button**: floating-layer anchors are matched by `aria-expanded` instead of `data-state`, because a tooltip sets
+  `data-state` on its trigger and every button with a hint lost its press. The spinner waits `--button-busy-delay`
+  (150ms) before it covers the label, in CSS, so quick actions never flash it; `aria-busy` still follows `loading` at once.
+  A pressed ghost button fills deeper than its hover.
+- **input, textarea, password-field, password-strength**: an invalid field adds a 1px inner red line on focus; before,
+  its red border hid the focus change.
+- **Tokens with fallbacks that keep the look**: `--field-border` on text fields (input, textarea, password-field,
+  password-strength, phone-input, money-input, search-field); `--control-selected` on segmented-control's chosen segment.
+- `MOTION.md`: the WebKit rules (no animated widths or container variables, no `popLayout`).
+
 ## Caught up with uiarc.dev (2026-12-10)
 
 Upstream's GitHub repository stopped receiving changes to existing items on 2026-11-01; the site kept publishing. The

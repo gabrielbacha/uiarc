@@ -11,7 +11,7 @@
 @media (hover: hover) and (pointer: fine) { .button:hover { color: var(--foreground); } }
 .button:active, .button[aria-pressed="true"] { color: var(--foreground); }
 /* Fork (MOTION.md): positioned from the measured selected option; only translate and width transition, 160ms, after first paint. */
-.selection { position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 0; width: var(--seg-w, 0); translate: var(--seg-x, 0) 0; border: 1px solid var(--border); border-radius: calc(var(--radius-control) - 4px); background: var(--surface); box-shadow: var(--shadow-resting); pointer-events: none; }
+.selection { position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 0; width: var(--seg-w, 0); translate: var(--seg-x, 0) 0; border: 1px solid var(--border); border-radius: calc(var(--radius-control) - 4px); background: var(--control-selected, var(--surface)); box-shadow: var(--shadow-resting); pointer-events: none; }
 .selection[data-ready] { transition: translate var(--duration-standard) var(--ease-out), width var(--duration-standard) var(--ease-out); }
 .label { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; }
 /* fullWidth: the frame fills its container and the segments share it equally. A segment never shrinks below its label, so a crowded row still scrolls. */

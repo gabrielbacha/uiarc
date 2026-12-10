@@ -4,7 +4,7 @@
 .label { justify-self: start; margin-bottom: var(--space-2); color: var(--foreground); font-size: var(--text-sm); font-weight: 500; line-height: var(--leading-body); }
 
 /* The shell matches the labeled input: one border, one radius, and a quiet border change on hover and focus. */
-.control { position: relative; display: flex; min-width: 0; height: var(--pi-h); box-sizing: border-box; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--surface); transition: border-color var(--duration-fast) var(--ease-standard); }
+.control { position: relative; display: flex; min-width: 0; height: var(--pi-h); box-sizing: border-box; border: 1px solid var(--field-border, var(--border-strong)); border-radius: var(--radius-control); background: var(--surface); transition: border-color var(--duration-fast) var(--ease-standard); }
 @media (hover: hover) and (pointer: fine) { .control:hover:not([data-invalid], :has(.panel:hover)) { border-color: var(--foreground); } }
 .control:has(.number:focus) { border-color: var(--foreground); }
 .control[data-invalid] { border-color: var(--danger); }
