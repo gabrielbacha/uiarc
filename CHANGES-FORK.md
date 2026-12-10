@@ -17,6 +17,7 @@ in state, the switch gets the foundation's keyboard outline) or did nothing (a p
 - **Tokens with fallbacks that keep the look**: `--field-border` on text fields (input, textarea, password-field,
   password-strength, phone-input, money-input, search-field); `--control-selected` on segmented-control's chosen segment.
 - `MOTION.md`: the WebKit rules (no animated widths or container variables, no `popLayout`).
+- **sparkline**: the value never wraps ("44 ms" broke onto two lines in a narrow card); the label truncates instead.
 
 ## Caught up with uiarc.dev (2026-12-10)
 
